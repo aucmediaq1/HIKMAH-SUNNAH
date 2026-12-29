@@ -136,6 +136,12 @@ const perawi = e => e.jenis === 'hadits' ? e.perawi || e.terjemah.match(RAWI)?.[
 const arti = e => (e.perawi ? e.terjemah : e.terjemah.replace(RAWI, '')).replace(/"([^"]+)"/g, '“$1”');
 const htmlRawi = e => perawi(e) ? `<p class="rawi">${esc(perawi(e))}</p>` : '';
 const kutip = e => e.jenis === 'ayat' ? /["“]/.test(e.terjemah) ? e.terjemah : `“${e.terjemah}”` : arti(e) + (e.riwayat ? `\n(${e.riwayat})` : '');
+// Dalil panjang ditampilkan intinya saja; lengkapnya di mode Baca. Bila teksnya disunting dan potongannya tidak lagi sama persis, dalil tampil utuh
+const pokok = e => {
+  const p = !e.lepas && POKOK[e.id], sa = e.arab.join(' ').normalize(), st = e.terjemah; if (!p || !p.ar.every(x => sa.includes(x.normalize())) || !p.t.every(x => st.includes(x))) return null;
+  let t = p.t.join(' … ').replace(/"([^"]+)"/g, '‘$1’'); if (/^[a-z]/.test(t)) t = '…\u00a0' + t; if (!/[.!?']$/.test(t) && !st.trimEnd().endsWith(p.t.at(-1))) t += '\u00a0…';
+  const ar = p.ar.join(' … '); return {ar:e.jenis === 'ayat' ? `﴿${ar}﴾` : ar, t:`“${t}”`, r:p.r || perawi(e), k:p.k ?? kaki(e)};
+};
 // Rujukan inti (rujukan.js): dorar.net, Maktabah Syamilah, Islamway
 const inti = e => { const r = !e.lepas && INTI[e.id]; return r ? [
   {n:'dorar.net', t:r.dorar[0], u:'https://dorar.net/' + r.dorar[1]},
@@ -188,7 +194,7 @@ function lihat(e, tgl) {
   if (!e && awan !== null && !siap) return $('#isi').innerHTML = '<p class="muat">Menyiapkan hikmah hari ini…</p>';
   if (!e && !semua().length) return $('#isi').innerHTML = `<div class="lebar hal"><h1>Hikmah sedang disiapkan</h1><div class="kosong"><p>${boleh ? 'Belum ada materi yang tayang. Buka Edit materi, periksa isinya, lalu simpan.' : 'Belum ada materi yang tayang. Silakan kembali lagi nanti.'}</p>${boleh ? '<div class="aksi" style="justify-content:flex-start"><a class="tombol utama" href="#redaksi">Edit materi</a></div>' : ''}</div></div>`;
   if (!e) return $('#isi').innerHTML = `<div class="lebar hal"><h1>Belum ada hikmah yang ditinjau</h1><div class="kosong"><p>Pilihan “Hanya tampilkan konten yang sudah ditinjau” sedang aktif, sedangkan belum ada materi yang ditandai sudah ditinjau. Semua materimu tetap ada.</p><div class="aksi" style="justify-content:flex-start"><button class="utama" data-a="semua">Tampilkan semua hikmah</button>${boleh ? '<a class="tombol" href="#redaksi">Edit materi</a>' : ''}</div></div></div>`;
-  const a = e.jenis === 'ayat';
+  const a = e.jenis === 'ayat', pk = pokok(e);
   st.riwayat = [{id:e.id, t:Date.now()}, ...st.riwayat.filter(r => r.id !== e.id)].slice(0, 200); catat();
   const bab = (j, t, k = '') => t ? `<section><h2>${j}</h2><p>${esc(t)}</p>${k ? `<p class="kecil">${k}</p>` : ''}</section>` : '';
   const ri = inti(e), kitabnya = a && ri.find(x => x.n === 'Maktabah Syamilah' && tafsir(e).r.startsWith(x.t.split(/[,(]/)[0].trim())), rujuk = a ? kitabnya ? taut(kitabnya.u, esc(tafsir(e).r)) : esc(tafsir(e).r) : '';
@@ -200,11 +206,11 @@ function lihat(e, tgl) {
   ${tgl ? pekan(tgl) : ''}
   <section class="pentas" aria-label="Dalil"><div class="kop">${tanda}${pita}</div><div class="bidang">
     ${a ? '<p class="arab qala" lang="ar">قَالَ اللَّهُ تَعَالَى:</p>' : ''}
-    ${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p>
+    ${pk ? `${pk.r ? `<p class="rawi">${esc(pk.r)}</p>` : ''}<p class="arab ${a ? 'quran' : ''}" lang="ar">${esc(pk.ar)}</p>` : `${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p>`}
     <p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>
   </div></section>
   <div class="naskah">
-    <div><p class="tgl">${tgl ? `${fmt(tgl)}<br>${tglHijri(tgl)}` : esc(TEMA[e.tema])}</p><h1>${esc(e.judul)}</h1>${a ? '<p class="kecil">Allah Ta\'ala berfirman:</p>' : ''}<p class="terj">${esc(kutip(e))}</p>${htmlKaki(e)}<div class="ajak"><button class="utama" data-a="renungkan">Renungkan ${menit(e)} menit</button><button data-a="salin">${ik('salin')}<span>Salin</span></button></div></div>
+    <div><p class="tgl">${tgl ? `${fmt(tgl)}<br>${tglHijri(tgl)}` : esc(TEMA[e.tema])}</p><h1>${esc(e.judul)}</h1>${a ? '<p class="kecil">Allah Ta\'ala berfirman:</p>' : ''}<p class="terj">${esc(pk ? pk.t + (a || !e.riwayat ? '' : `\n(${e.riwayat})`) : kutip(e))}</p>${pk && !pk.k ? '' : htmlKaki(e)}${pk ? `<p class="lengkap">Ini penggalan intinya. <button data-a="baca">Baca ${a ? 'ayat' : 'hadits'} lengkap</button></p>` : ''}<div class="ajak"><button class="utama" data-a="renungkan">Renungkan ${menit(e)} menit</button><button data-a="salin">${ik('salin')}<span>Salin</span></button></div></div>
     <div class="dok"><button data-a="dengar">${ik('suara')}<span>Dengarkan</span></button>${tombolSimpan(e)}<button data-a="baca">${ik('baca')}<span>Baca</span></button><button data-a="bagi">${ik('bagi')}<span>Bagikan</span></button></div>
     <div class="tab" role="tablist" aria-label="Isi hikmah">${Object.entries(isi).map(([k, [j]]) => `<button role="tab" id="tab-${k}" data-a="tab" data-t="${k}" aria-controls="isi-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${j}</button>`).join('')}</div>
     ${Object.entries(isi).map(([k, [, t]]) => `<div class="panel" role="tabpanel" id="isi-${k}" aria-labelledby="tab-${k}" ${k === tab ? '' : 'hidden'}>${t}</div>`).join('')}
@@ -439,16 +445,16 @@ async function gambar(e) {
     else { x.lineWidth = 1.5; x.stroke(new Path2D('M12 1v22M1 12h22M2.500 6.900h19M2.500 17.100h19M12 1C5.400 6 5.400 18 12 23M12 1c6.600 5 6.600 17 0 22')); }
     x.restore(); kx += 2 * R + 10; kx += teks(t, kx, ky + 1, `400 17px ${F}`) + 26;
   }
-  // Judul besar di atas; dalil di bawah. Dalil pendek tampil bersama teks Arabnya, dalil panjang cukup artinya
-  const ATAS = 244, BAWAH = 1212, badan = rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? "Allah Ta'ala berfirman:" : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
-  const susun = (s, ar) => {
+  // Judul besar di atas; dalil di bawah. Dalil pendek tampil bersama teks Arabnya, dalil panjang cukup penggalan intinya
+  const ATAS = 244, BAWAH = 1212, pk = pokok(e), ar = pk ? pk.ar : arab(e), badan = pk ? pk.t : rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? "Allah Ta'ala berfirman:" : pk ? pk.r : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
+  const susun = (s, pakaiArab) => {
     const n = u => Math.round(u * s); let uj = Math.min(92, n(92)), j = blok(e.judul, uj, 900, {t:1.04, imbang:1}); while ((j.l.length > 2 || j.lebar > 900) && uj > 58) j = blok(e.judul, uj -= 4, 900, {t:1.04, imbang:1});
-    const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = ar && blok(arab(e), n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 18), b = blok(badan, n(45), L - 20), k = kaki(e) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
+    const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = pakaiArab && blok(ar, n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 18), b = blok(badan, n(45), L - 20), k = (pk ? pk.k : kaki(e)) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
     const tengah = a ? (r ? r.h + jr : 0) + a.h : 0, bawah = (!a && r ? r.h + n(22) : 0) + b.h + (k ? n(18) + k.h : 0) + n(26) + f.h;
     return {j, r, a, b, k, f, n, jr, tengah, bawah, sisa:BAWAH - ATAS - j.h - tengah - bawah};
   };
   const coba = (l, ar, min) => { for (const s of l) { const u = susun(s, ar); if (u.sisa >= min) return u; } };
-  const u = (arab(e).length <= 150 && coba([1.15, 1.08, 1, .94, .88, .82], true, 84)) || coba([1.2, 1.12, 1.04, .96, .9, .84, .78, .72, .66, .62], false, 60) || susun(.6, false);
+  const u = (ar.length <= 170 && coba([1.15, 1.08, 1, .94, .88, .82], true, 84)) || coba([1.2, 1.12, 1.04, .96, .9, .84, .78, .72, .66, .62], false, 60) || susun(.6, false);
   tulis(u.j, M, ATAS);
   let y = BAWAH - u.bawah;
   if (u.a) { const ya = ATAS + u.j.h + (y - ATAS - u.j.h - u.tengah) * .5; tulis(u.a, W - M, u.r ? tulis(u.r, M, ya) + u.jr : ya); } else if (u.r) y = tulis(u.r, M, y) + u.n(22);
