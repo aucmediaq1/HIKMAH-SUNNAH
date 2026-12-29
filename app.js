@@ -166,10 +166,12 @@ const status = e => sah(e.id) ? `<span class="status ok">Ditinjau oleh ${esc(sah
 // ---------- Tampilan hikmah ----------
 // Warna tiap tema: bidang dan tulisan untuk mode terang, lalu untuk mode gelap
 // Warna bumi dari unggahan Abu Ubaidillah Com: zaitun, kayu, batu, dan tanah liat dengan tulisan krem
-const KREM = '#efe9db', PEKAT = '#1b1a1c';
-const PALET = {iman:'#2f3d27', syukur:'#4f5a2b', waktu:'#43290f', akhlak:'#5a6142', ilmu:'#5b4522', sabar:'#5e5c45', keluarga:'#704a30', akhirat:'#2b292a', taubat:'#4a2c22', saudara:'#3d3c2a'};
+const KREM = '#e8e3dc', PEKAT = '#241f21';
+// Warna dari AUC Brand Guideline; khaki #91826b tidak dipakai di bawah tulisan karena kurang kontras
+const HIJAU = '#374f15', COKLAT = '#452e15', ZAITUN = '#57533c', GELAP = '#3c3432', HANGAT = '#4d4240';
+const PALET = {iman:HIJAU, syukur:ZAITUN, waktu:COKLAT, akhlak:GELAP, ilmu:HIJAU, sabar:ZAITUN, keluarga:COKLAT, akhirat:GELAP, taubat:HANGAT, saudara:HIJAU};
 const warna = t => { return `--l1:${PALET[t] || PALET.syukur};--l2:${KREM}`; };
-const tanda = `<svg class="tanda" viewBox="20 88 532 528" aria-hidden="true"><path d="${LOGO}"/></svg>`, pita = '<p class="pita" translate="no">Abu<br>Ubaidillah<br>com</p>';
+const tanda = `<svg class="tanda" viewBox="20 88 532 528" aria-hidden="true"><path d="${LOGO}"/></svg>`, pita = `<p class="pita"><svg viewBox="0 0 465 291" role="img" aria-label="Abu Ubaidillah com"><path d="${NAMA}"/></svg></p>`;
 
 const tenang = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pekan = tgl => `<nav class="pekan" aria-label="Pilih hari">${[-3, -2, -1, 0, 1, 2, 3].map(n => { const d = tambah(tgl, n), k = kunciTgl(d); if (belumMulai(d) || belumTiba(d)) return `<i>${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></i>`; return `<a href="#t-${k}" ${n ? '' : 'aria-current="date"'} class="${+d === +kini() ? 'kini' : ''}" aria-label="${fmt(d)}">${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></a>`; }).join('')}</nav>`;
@@ -402,86 +404,76 @@ async function salin(t, asalnya) {
 let tglBagi = null;
 const tglGambar = () => tglBagi || tglAktif || kini();
 const teksBagi = e => `*${e.judul}*\n${fmt(tglGambar())}${tglHijri(tglGambar()) ? ' / ' + tglHijri(tglGambar()) : ''}\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
-// Foto gambar dimuat saat pertama kali membagikan, supaya halaman tetap ringan
-const muatFoto = async t => {
-  if (!window.FOTO) await new Promise(r => { const s = document.createElement('script'); s.src = 'foto.js'; s.onload = s.onerror = r; document.head.append(s); });
-  const i = new Image(); i.src = window.FOTO?.[t] || window.FOTO?.syukur || ''; try { await i.decode(); return i; } catch { return null; }
+// Latar gambar dimuat saat pertama kali membagikan, supaya halaman tetap ringan
+const muatLatar = async w => {
+  if (!window.LATAR) await new Promise(r => { const s = document.createElement('script'); s.src = 'foto.js'; s.onload = s.onerror = r; document.head.append(s); });
+  const i = new Image(); i.src = window.LATAR?.[w] || ''; try { await i.decode(); return i; } catch { return null; }
 };
-// Bagian terjemahan yang ditebalkan di gambar; bila teksnya sudah disunting dan tidak cocok, tidak ada yang tebal
-const TEBAL = {'syukur-1':'niscaya Aku akan menambah (nikmat) kepadamu', 'iman-3':'beribadah kepada-Nya dan tidak mempersekutukan-Nya dengan sesuatu apa pun', 'waktu-1':'manusia berada dalam kerugian', 'akhlak-2':'yang dapat menahan dirinya ketika marah', 'ilmu-1':'niscaya Allah akan mengangkat (derajat)', 'sabar-2':'seluruh urusannya adalah kebaikan', 'keluarga-1':'ucapkanlah kepada keduanya perkataan yang baik', 'akhirat-3':'yang tinggal adalah amalnya', 'taubat-1':'Janganlah kamu berputus asa dari rahmat Allah', 'saudara-3':'mencintai bagi saudaranya apa yang ia cintai untuk dirinya sendiri', 'syukur-2':'menyembah Allah dengan ikhlas', 'iman-4':'Jagalah Allah, niscaya Allah akan menjagamu', 'waktu-2':'memperhatikan apa yang telah diperbuatnya untuk hari esok', 'akhlak-3':'hendaklah ia berkata yang baik atau diam', 'ilmu-2':'niscaya Dia memahamkannya tentang agama ini', 'sabar-3':'kesabaran itu saat goncangan pertama', 'keluarga-2':'Peliharalah dirimu dan keluargamu dari api neraka', 'akhirat-4':'berjalan menyebarkan adu domba', 'taubat-2':'mengingat Allah, lalu memohon ampun atas dosa-dosanya', 'saudara-4':'seperti satu tubuh', 'syukur-3':'semua amalan itu tergantung pada niatnya', 'iman-1':'hanya dengan mengingat Allah hati menjadi tenteram', 'waktu-3':'kesehatan dan waktu luang', 'akhlak-4':'Malu itu tidak membawa kecuali kebaikan', 'ilmu-3':'maka ia tertolak', 'sabar-4':'sabar atas gangguan mereka', 'keluarga-3':'rasa kasih dan sayang', 'akhirat-5':'tidak ada naungan selain naungan-Nya', 'taubat-3':'Allah lebih gembira untuk menerima tobat hamba-Nya', 'saudara-5':'niscaya kalian akan saling mencintai', 'syukur-4':'Allah melihat hati dan amal perbuatan kalian', 'iman-2':'barangsiapa bertawakal kepada Allah, niscaya Allah akan mencukupkan', 'waktu-4':'seperti orang asing atau yang hanya lewat', 'akhlak-5':'Allah itu Maha Lembut dan menyukai kelembutan', 'ilmu-4':'Salat pada waktunya', 'sabar-1':'bersama kesulitan ada kemudahan', 'keluarga-4':'hendaklah ia menyambung silaturahmi', 'akhirat-6':'aku berlindung kepada-Mu dari azab kubur', 'taubat-4':'Bertakwalah kepada Allah di mana saja engkau berada', 'saudara-1':'orang-orang mukmin itu bersaudara', 'syukur-5':'tidak berterima kasih kepada manusia', 'akhlak-1':'Allah tidak menyukai orang-orang yang sombong', 'ilmu-5':'amalan yang rutin dikerjakan pelakunya', 'keluarga-5':'Siapa yang tidak menyayangi tidak akan disayangi', 'akhirat-1':'Setiap yang bernyawa akan merasakan mati', 'taubat-5':'ampunilah aku', 'saudara-2':'Jauhilah banyak dari prasangka', 'keluarga-6':'senantiasa berpesan kepadaku untuk memperhatikan tetangga', 'akhirat-2':'niscaya dia akan melihat (balasan)nya', 'taubat-6':'bersihkanlah aku dari kesalahan-kesalahanku'};
-// Tanggal Hijriah perhitungan Umm al-Qura; bisa berbeda sehari dengan penetapan pemerintah
-// Gambar bagikan disusun dari tiga bidang logo: foto, tanggal, dan dalil, dengan celah krem di antaranya
+// Gambar 4:5 menurut AUC Brand Guideline: tepi 70, lima kolom. Gambar pertama memakai templat Penggalan Ayat, gambar kedua templat Micro Blog
+const G = {W:1080, H:1350, M:70, K2:262, F:'Arimo'};
+function kanvas(warna, latar) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), {W, H, F} = G; c.width = W; c.height = H; x.fillStyle = warna; x.fillRect(0, 0, W, H); if (latar) x.drawImage(latar, 0, 0, W, H);
+  const lukis = (d, kiri, atas, k, isi = KREM, x0 = 0, y0 = 0) => { x.save(); x.translate(kiri, atas); x.scale(k, k); x.translate(-x0, -y0); x.fillStyle = isi; x.fill(new Path2D(d)); x.restore(); };
+  const teks = (t, kiri, y, f, rata = 'left') => { x.direction = 'ltr'; x.textAlign = rata; x.textBaseline = 'middle'; x.font = f; x.fillStyle = KREM; x.fillText(t, kiri, y); return x.measureText(t).width; };
+  // Memecah teks menjadi baris; ﷺ selalu menempel pada kata sebelumnya
+  const pecah = (t, f, w, dir = 'ltr') => { x.font = f; x.direction = dir; const o = []; for (const p of t.replace(/ ﷺ/g, '\u00a0ﷺ').split('\n')) { let b = ''; for (const k of p.split(/[ \t]+/).filter(Boolean)) { const n = b ? b + ' ' + k : k; if (b && x.measureText(n).width > w) { o.push(b); b = k; } else b = n; } if (b) o.push(b); } return o; };
+  const blok = (t, u, w, o = {}) => { const f = `${o.b || 400} ${u}px ${o.f || F}`; let l = pecah(t, f, w, o.dir); if (o.imbang && l.length > 1) for (let v = w - 20; v > w * .5; v -= 20) { const m = pecah(t, f, v, o.dir); if (m.length > l.length || m.some(k => x.measureText(k).width > v)) break; l = m; } const t1 = u * (o.t || 1.3); return {l, f, t1, h:l.length * t1, dir:o.dir, lebar:Math.max(0, ...l.map(k => x.measureText(k).width))}; };
+  const tulis = (b, kiri, y) => { x.textBaseline = 'middle'; x.fillStyle = KREM; x.font = b.f; x.direction = b.dir || 'ltr'; x.textAlign = b.dir ? 'right' : 'left'; b.l.forEach((l, i) => x.fillText(l, kiri, y + b.t1 * (i + .5))); return y + b.h; };
+  return {c, x, lukis, teks, blok, tulis, jadi:() => new Promise(r => c.toBlob(r, 'image/jpeg', .93))};
+}
+const rapi = t => (t || '').trim().replace(/(^|[\s(“])"/g, '$1“').replace(/"/g, '”');
+const siapHuruf = e => { const [, ha, hh] = huruf(); return Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.allSettled([document.fonts.load(`50px ${e.jenis === 'ayat' ? ha : hh}`, arab(e)), ...[400, 700].map(b => document.fonts.load(`${b} 40px ${G.F}`))])]); };
 async function gambar(e) {
-  const ayat = e.jenis === 'ayat', [, ha, hh, hk] = huruf(), fa = ayat ? ha : hh, fl = '"Inter Tight"', fg = '"Sorts Mill Goudy"', W = 1080, H0 = 1350, P = 64, L = W - 2 * P, KAKI = 196;
-  const [foto] = await Promise.all([muatFoto(e.tema), Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.allSettled([document.fonts.load(`50px ${fa}`, arab(e)), document.fonts.load(`400 60px ${fg}`), ...[400, 500, 600, 700].map(b => document.fonts.load(`${b} 40px ${fl}`))])])]);
-  const c = document.createElement('canvas'), x = c.getContext('2d'), DASAR = PALET[e.tema] || PALET.syukur, GANDUM = '#f0d6a0', REDUP = 'rgba(239,233,219,.78)', tgl = tglGambar();
-  // Tiap kata membawa tanda tebal, jadi frasa inti bisa ditonjolkan di tengah kalimat
-  const bungkus = (t, f, w, dir = 'ltr', inti = '', ft = f) => {
-    x.direction = dir; t = t.replace(/ ﷺ/g, '\u00a0ﷺ'); const o = [], a = inti ? t.indexOf(inti) : -1, z = a + inti.length; let pos = 0;
-    for (const p of t.split('\n')) {
-      let b = [], lb = 0;
-      for (const m of p.matchAll(/\S+(?:\u00a0ﷺ\S*)?/g)) { const i = pos + m.index, tebal = a >= 0 && i + m[0].length > a && i < z; x.font = tebal ? ft : f; const l = x.measureText(m[0]).width, s = x.measureText(' ').width; if (b.length && lb + s + l > w) { o.push(b); b = []; lb = 0; } lb += (b.length ? s : 0) + l; b.push({k:m[0], tebal, l, s}); }
-      o.push(b); pos += p.length + 1;
-    }
-    return o;
+  const ayat = e.jenis === 'ayat', [, ha, hh, hk] = huruf(), fa = ayat ? ha : hh, {W, M, F} = G, L = W - 2 * M, warna = PALET[e.tema] || ZAITUN;
+  const [latar] = await Promise.all([muatLatar(warna), siapHuruf(e)]), {x, lukis, teks, blok, tulis, jadi} = kanvas(warna, latar), tgl = tglGambar();
+  // Kepala: logo, nama aplikasi, tanggal, dan pita nama
+  lukis(LOGO, M, 70, 84 / 528, KREM, 20, 88);
+  teks('HIKMAH SUNNAH', M + 106, 91, `400 36px ${F}`); teks(fmt(tgl) + (tglHijri(tgl) ? ' / ' + tglHijri(tgl) : ''), M + 106, 134, `400 23px ${F}`);
+  x.fillStyle = PEKAT; x.beginPath(); x.moveTo(837, 0); x.lineTo(1050, 0); x.lineTo(975, 197); x.lineTo(837, 197); x.fill(); lukis(NAMA, 857, 115, 104 / 465);
+  // Kaki: tiga akun saja, rapat di kiri seperti di Instagram
+  let kx = M; const ky = 1277, R = 15.5;
+  for (const [k, t] of [['fb', SOSIAL.fb[1]], ['yt', SOSIAL.yt[1]], ['web', SOSIAL.web[1]]]) {
+    x.fillStyle = KREM; x.beginPath(); x.arc(kx + R, ky, R, 0, 7); x.fill(); x.save(); x.translate(kx, ky - R); x.scale(R / 12, R / 12); x.fillStyle = x.strokeStyle = PEKAT;
+    if (k === 'fb') x.fill(new Path2D('M13.700 20.200v-7h2.500l.4-3h-2.900V8.400c0-.9.4-1.500 1.500-1.500h1.500V4.300c-.4-.1-1.200-.2-2.100-.2-2.300 0-3.800 1.400-3.800 3.900v2.200H8.200v3h2.600v7z'));
+    else if (k === 'yt') { x.beginPath(); x.roundRect(4.8, 6.9, 14.4, 10.2, 2.2); x.fill(); x.fillStyle = KREM; x.fill(new Path2D('M10.4 10v4l3.600-2z')); }
+    else { x.lineWidth = 1.5; x.stroke(new Path2D('M12 1v22M1 12h22M2.500 6.900h19M2.500 17.100h19M12 1C5.400 6 5.400 18 12 23M12 1c6.600 5 6.600 17 0 22')); }
+    x.restore(); kx += 2 * R + 10; kx += teks(t, kx, ky + 1, `400 17px ${F}`) + 26;
+  }
+  // Judul besar di atas; dalil di bawah. Dalil pendek tampil bersama teks Arabnya, dalil panjang cukup artinya
+  const ATAS = 244, BAWAH = 1212, badan = rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? "Allah Ta'ala berfirman:" : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
+  const susun = (s, ar) => {
+    const n = u => Math.round(u * s); let uj = Math.min(92, n(92)), j = blok(e.judul, uj, 900, {t:1.04, imbang:1}); while ((j.l.length > 2 || j.lebar > 900) && uj > 58) j = blok(e.judul, uj -= 4, 900, {t:1.04, imbang:1});
+    const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = ar && blok(arab(e), n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 18), b = blok(badan, n(45), L - 20), k = kaki(e) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
+    const tengah = a ? (r ? r.h + jr : 0) + a.h : 0, bawah = (!a && r ? r.h + n(22) : 0) + b.h + (k ? n(18) + k.h : 0) + n(26) + f.h;
+    return {j, r, a, b, k, f, n, jr, tengah, bawah, sisa:BAWAH - ATAS - j.h - tengah - bawah};
   };
-  const rapi = t => (t || '').trim().replace(/(^|[\s(“])"/g, '$1“').replace(/"/g, '”'), badan = rapi(ayat ? kutip(e) : arti(e)), pj = arab(e).length;
-  const susun = (s, denganArab) => {
-    const n = u => Math.round(u * s), sa = n(58 * hk), st = n(38), b = (t, f, tb, j, w = {}) => ({b:bungkus(t, f, L, w.dir, w.inti, w.ft), f, ft:w.ft, t:tb, j, dir:w.dir, w:w.warna || KREM});
-    const kecil = Math.max(24, n(27)), ju = (x.font = `400 ${n(66)}px ${fg}`, Math.min(n(66), Math.max(n(52), Math.floor(n(66) * L / x.measureText(e.judul).width)))), blok = [b(e.judul, `400 ${ju}px ${fg}`, Math.round(ju * 1.08), n(18)), ...(ayat || perawi(e) ? [b(ayat ? 'Allah Ta\'ala berfirman:' : perawi(e), `500 ${kecil}px ${fl}`, kecil * 1.4, n(18), {warna:REDUP})] : []),
-      ...(denganArab ? [b(arab(e), `${sa}px ${fa}`, sa * (ayat ? 2.05 : 1.8), n(20), {dir:'rtl'})] : []),
-      b(badan, `400 ${st}px ${fl}`, st * 1.42, n(24), {inti:TEBAL[e.id], ft:`600 ${st}px ${fl}`}), ...(kaki(e) ? [b('Catatan terjemahan: ' + kaki(e), `400 23px ${fl}`, 31, n(18), {warna:REDUP})] : []),
-      b(ayat ? e.ref : `${e.riwayat ? `(${e.riwayat}) ` : ''}${refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`, `500 ${kecil}px ${fl}`, kecil * 1.35, 0, {warna:REDUP})];
-    // Ringkasan syarah dan ajakan beramal selalu ikut, diambil dari isi materi terbaru
-    const sy = Math.max(27, n(31)), isi = (label, t, j) => t ? [{...b(`${label} ${t}`, `400 ${sy}px ${fl}`, sy * 1.4, j, {inti:label, ft:`600 ${sy}px ${fl}`})}] : [];
-    const syarah = [...isi(ayat ? 'Penjelasan singkat:' : 'Ringkasan syarah:', rapi(e.penjelasan), n(18)), ...isi('Mari amalkan:', rapi(e.amal), 0)];
-    if (syarah.length) { blok.at(-1).j = n(52); syarah[0].garis = n(26); syarah.at(-1).j = 0; blok.push(...syarah); }
-    return {blok, h:blok.reduce((n, b) => n + b.b.length * b.t + b.j, 0)};
-  };
-  // Dalil pendek tampil bersama teks Arabnya. Dalil panjang cukup artinya supaya nyaman dibaca; Arabnya tetap ada di salinan teks
-  // Urutan pilihan: 4:5 dahulu, lalu 3:4 yang juga diterima Instagram; hanya dalil yang sangat panjang yang melebihi itu
-  const JARAK = 64, BAWAH = 40, FMIN = 300, coba = (l, foto, ar, tinggi = H0) => { for (const s of l) { const u = susun(s, ar); if (u.h <= tinggi - KAKI - foto - JARAK - BAWAH) return {...u, tinggi}; } };
-  const u = (pj <= 150 && (coba([1.12, 1.04, .96, .9], 372, true) || coba([.96, .9, .86], FMIN, true) || coba([.9, .86], FMIN, true, 1440))) || coba([1.14, 1.06, 1, .94], 372, false) || coba([.94, .9, .86], FMIN, false) || coba([.94, .9, .86, .82], FMIN, false, 1440) || {...susun(.82, false), tinggi:1440};
-  // Sisa ruang diberikan kepada foto, jadi tidak ada bidang yang kosong
-  const T = Math.min(620, Math.max(FMIN, u.tinggi - KAKI - JARAK - BAWAH - u.h)), H = Math.max(u.tinggi, Math.ceil(T + JARAK + u.h + BAWAH + KAKI)), F = H - KAKI, CELAH = 16, miring = k => T + 30 - 60 * k / W;
-  c.width = W; c.height = H; x.fillStyle = KREM; x.fillRect(0, 0, W, H);
-  const bidang = f => { x.beginPath(); f(); x.closePath(); };
-  x.save(); bidang(() => { x.moveTo(0, 0); x.lineTo(668, 0); x.lineTo(650, miring(650) - CELAH); x.quadraticCurveTo(330, miring(330) - CELAH - 44, 0, miring(0) - CELAH); }); x.clip();
-  if (foto) { const w = 670, h = T + 20, k = Math.max(w / foto.width, h / foto.height); x.drawImage(foto, (w - foto.width * k) / 2, (h - foto.height * k) * .45, foto.width * k, foto.height * k); } else { x.fillStyle = DASAR; x.fillRect(0, 0, 670, T + 40); }
-  const g = x.createLinearGradient(0, 0, 0, 210); g.addColorStop(0, 'rgba(15,13,10,.62)'); g.addColorStop(1, 'rgba(15,13,10,0)'); x.fillStyle = g; x.fillRect(0, 0, 670, 210); x.restore();
-  x.fillStyle = PEKAT; bidang(() => { x.moveTo(668 + CELAH, 0); x.lineTo(W, 0); x.lineTo(W, miring(W) - CELAH); x.lineTo(738, miring(738) - CELAH); }); x.fill();
-  x.fillStyle = DASAR; bidang(() => { x.moveTo(0, miring(0)); x.lineTo(W, miring(W)); x.lineTo(W, F); x.lineTo(0, F); }); x.save(); x.clip(); x.fill();
-  const q = x.createRadialGradient(W, T, 0, W, T, 1100); q.addColorStop(0, 'rgba(239,233,219,.13)'); q.addColorStop(1, 'rgba(0,0,0,.13)'); x.fillStyle = q; x.fillRect(0, T - 40, W, F); x.restore();
-  butir(x, W, H); x.textBaseline = 'middle';
-  const teks = (t, kiri, y, f, warna) => { x.direction = 'ltr'; x.textAlign = 'left'; x.font = f; x.fillStyle = warna; x.fillText(t, kiri, y); return x.measureText(t).width; };
-  const lukis = (d, kiri, y, skala, warna, x0 = 0, y0 = 0, garis) => { x.save(); x.translate(kiri, y); x.scale(skala, skala); x.translate(-x0, -y0); const p = new Path2D(d); x.fillStyle = x.strokeStyle = warna; if (garis) { x.lineWidth = 1.8; x.lineCap = x.lineJoin = 'round'; x.stroke(p); } else x.fill(p); x.restore(); };
-  lukis(LOGO, P, 52, 74 / 528, KREM, 20, 88); teks('Abu Ubaidillah com', P + 96, 73, `600 30px ${fl}`, KREM); teks('Hikmah Sunnah', P + 96, 109, `400 29px ${fg}`, KREM);
-  // Tanggal: hari, angka Hijriah besar, lalu Masehi; diletakkan di tengah bidangnya
-  const hj = hijri(tgl), kx = 776, bh = miring(900) - CELAH, yt = bh / 2 + 4, z = Math.min(1, bh / 420);
-  teks(fmt(tgl, {weekday:'long'}), kx, yt - 126 * z, `400 ${58 * z}px ${fg}`, KREM);
-  teks(hj ? hj.h : String(tgl.getDate()), kx - 6, yt - 14 * z, `600 ${158 * z}px ${fl}`, GANDUM);
-  if (hj) { teks(`${hj.b} ${hj.t} H`, kx, yt + 90 * z, `600 27px ${fl}`, KREM); teks(fmt(tgl, {day:'numeric', month:'long', year:'numeric'}), kx, yt + 90 * z + 38, `400 25px ${fl}`, REDUP); } else teks(fmt(tgl, {month:'long', year:'numeric'}), kx, yt + 90 * z, `600 27px ${fl}`, KREM);
-  let y = T + JARAK + Math.max(0, (F - BAWAH - T - JARAK - u.h) / 2);
-  for (const b of u.blok) { if (b.garis) { x.fillStyle = 'rgba(240,214,160,.45)'; x.fillRect(P, Math.round(y - b.garis), L, 2); } x.direction = b.dir || 'ltr'; for (const baris of b.b) { const my = y + b.t / 2; if (b.dir) { x.fillStyle = b.w; x.font = b.f; x.textAlign = 'right'; x.fillText(baris.map(k => k.k).join(' '), W - P, my); } else { x.textAlign = 'left'; let k = P; for (const w of baris) { x.font = w.tebal ? b.ft : b.f; x.fillStyle = w.tebal ? GANDUM : b.w; x.fillText(w.k, k, my); k += w.l + w.s; } } y += b.t; } y += b.j; }
-  // Kaki: semua akun di kiri, QR channel WhatsApp di kanan
-  const akun = (ikon, nama, kiri, ya) => { for (const k of ikon) { const [, , , d, penuh] = SOSIAL[k]; lukis(d, kiri, ya - 14, 28 / 24, DASAR, 0, 0, !penuh); kiri += 40; } teks(nama, kiri + 4, ya, `600 25px ${fl}`, PEKAT); };
-  const y1 = F + 56, y2 = F + 98, y3 = F + 140, k2 = 420;
-  akun(['ig', 'tt'], SOSIAL.ig[1], P, y1); akun(['yt'], SOSIAL.yt[1], k2, y1); akun(['fb'], SOSIAL.fb[1], P, y2); akun(['web'], SOSIAL.web[1], k2, y2); akun(['wa'], 'Pindai QR untuk faidah harian di channel WhatsApp', P, y3);
-  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(W - P - 164, F + 16, 164, 164, 6); x.fill(); lukis(QR, W - P - 156, F + 24, 4, '#141517', 3, 3);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', .93));
+  const coba = (l, ar, min) => { for (const s of l) { const u = susun(s, ar); if (u.sisa >= min) return u; } };
+  const u = (arab(e).length <= 150 && coba([1.15, 1.08, 1, .94, .88, .82], true, 84)) || coba([1.2, 1.12, 1.04, .96, .9, .84, .78, .72, .66, .62], false, 60) || susun(.6, false);
+  tulis(u.j, M, ATAS);
+  let y = BAWAH - u.bawah;
+  if (u.a) { const ya = ATAS + u.j.h + (y - ATAS - u.j.h - u.tengah) * .5; tulis(u.a, W - M, u.r ? tulis(u.r, M, ya) + u.jr : ya); } else if (u.r) y = tulis(u.r, M, y) + u.n(22);
+  y = tulis(u.b, M, y); if (u.k) y = tulis(u.k, M, y + u.n(18)); tulis(u.f, M, y + u.n(26));
+  return jadi();
 }
-// Butiran halus seperti kertas
-function butir(x, W, H) {
-  const b = document.createElement('canvas'), n = b.width = b.height = 256, y = b.getContext('2d'), d = y.createImageData(n, n); let r = 7;
-  for (let i = 0; i < d.data.length; i += 4) { r = r * 16807 % 2147483647; const v = r % 256; d.data[i] = d.data[i + 1] = d.data[i + 2] = v > 127 ? 239 : 0; d.data[i + 3] = v % 13; }
-  y.putImageData(d, 0, 0); x.fillStyle = x.createPattern(b, 'repeat'); x.fillRect(0, 0, W, H);
+// Gambar kedua untuk postingan geser: penjelasan singkat dan ajakan beramal
+async function gambar2(e) {
+  if (!e.penjelasan) return null; await siapHuruf(e);
+  const {W, M, K2, F} = G, {x, lukis, teks, blok, tulis, jadi} = kanvas(PALET[e.tema] || ZAITUN), pj = rapi(e.penjelasan), am = rapi(e.amal);
+  let s = 1.12, a, b; do { s -= .04; const n = Math.round(44 * s); a = blok(pj, n, W - M - K2, {t:1.32}); b = am && blok(am, n, 740, {t:1.32}); } while (s > .6 && 70 + 52 + a.h + 90 + (b ? b.h + 52 : 0) > 1130);
+  let uj = 27; x.font = `400 ${uj}px ${F}`; while (x.measureText(e.judul).width > 700 && uj > 18) x.font = `400 ${--uj}px ${F}`;
+  x.save(); x.translate(M + 16, 72); x.rotate(-Math.PI / 2); teks(e.judul, 0, 0, `400 ${uj}px ${F}`, 'right'); x.restore();
+  teks('Penjelasan singkat', K2, 88, `700 28px ${F}`); tulis(a, K2, 122);
+  if (b) { const y = 1130 - b.h; teks('Mari amalkan', M, y - 34, `700 28px ${F}`); tulis(b, M, y); }
+  lukis(LOGO, M, 1198, 84 / 528, KREM, 20, 88); lukis(NAMA, M + 104, 1217, 104 / 465); teks('2/2', W - M, 1266, `700 22px ${F}`, 'right');
+  return jadi();
 }
-let berkas = null;
+let berkas = [];
 async function bagi(e) {
-  const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Bagikan hikmah'); d.innerHTML = '<div class="dlg"><h2>Menyiapkan gambar…</h2></div>'; if (!d.open) { tglBagi = null; d.addEventListener('close', () => { tglBagi = null; }, {once:true}); d.showModal(); } berkas = await gambar(e);
-  const f = new File([berkas], `hikmah-${e.id}.jpg`, {type:'image/jpeg'}); let bisa = false; try { bisa = !window.claude && navigator.canShare?.({files:[f]}); } catch {}
-  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="duo" style="margin-bottom:16px"><label>Tanggal di gambar<input type="date" id="g-tgl" value="${kunciTgl(tglGambar())}"></label></div><p class="kecil" style="margin:-4px 0 16px">${tglHijri(tglGambar())}${hijri(tglGambar())?.kira ? ', perkiraan' : ', menurut kalender Kemenag'}.${boleh ? ' Bila hasil sidang isbat berbeda, ubah di halaman Kalender.' : ''}</p><img width="1080" height="1350" alt="Gambar hikmah: ${esc(e.judul)}" src="${URL.createObjectURL(berkas)}"><div class="aksi">${bisa ? '<button class="utama" data-a="kirim">Bagikan gambar</button>' : ''}<button class="${bisa ? '' : 'utama'}" data-a="unduh">Simpan gambar</button><button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div><p class="kecil" style="margin-top:12px;text-align:center">Untuk Instagram, simpan gambarnya lalu unggah dari galeri.</p></div>`;
-  berkas = f;
+  const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Bagikan hikmah'); d.innerHTML = '<div class="dlg"><h2>Menyiapkan gambar…</h2></div>'; if (!d.open) { tglBagi = null; d.addEventListener('close', () => { tglBagi = null; }, {once:true}); d.showModal(); }
+  berkas = (await Promise.all([gambar(e), gambar2(e)])).filter(Boolean).map((b, i) => new File([b], `hikmah-${e.id}${i ? '-2' : ''}.jpg`, {type:'image/jpeg'}));
+  let bisa = false; try { bisa = !window.claude && navigator.canShare?.({files:berkas}); } catch {}
+  const dua = berkas.length > 1;
+  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="duo" style="margin-bottom:16px"><label>Tanggal di gambar<input type="date" id="g-tgl" value="${kunciTgl(tglGambar())}"></label></div><p class="kecil" style="margin:-4px 0 16px">${tglHijri(tglGambar())}${hijri(tglGambar())?.kira ? ', perkiraan' : ', menurut kalender Kemenag'}.${boleh ? ' Bila hasil sidang isbat berbeda, ubah di halaman Kalender.' : ''}</p><div class="geser">${berkas.map((f, i) => `<img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}">`).join('')}</div><div class="aksi">${bisa ? `<button class="utama" data-a="kirim">Bagikan ${dua ? 'kedua gambar' : 'gambar'}</button>` : ''}${berkas.map((_, i) => `<button class="${bisa || i ? '' : 'utama'}" data-a="unduh" data-i="${i}">Simpan gambar${dua ? ' ' + (i + 1) : ''}</button>`).join('')}<button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div><p class="kecil" style="margin-top:12px">Untuk Instagram, simpan gambarnya lalu unggah dari galeri.${dua ? ' Keduanya bisa diunggah sebagai satu postingan geser, atau gambar 1 saja.' : ''}</p></div>`;
   $('#g-tgl').onchange = ev => { const v = ev.target.value; if (!v) return; tglBagi = new Date(+v.slice(0, 4), v.slice(5, 7) - 1, +v.slice(8)); bagi(e); };
 }
 // Artikel siap tempel ke web; hanya untuk pengelola. Teks yang tampil adalah suntingan terakhir pengelola bila ada
@@ -582,7 +574,7 @@ const AKSI = {
   acak: () => { const k = terbuka(); if (k.length) location.hash = 'h-' + k[Math.floor(Math.random() * k.length)].id; },
   bulan: b => { bln = new Date(bln.getFullYear(), bln.getMonth() + +b.dataset.n, 1); kalender(); },
   kosongkan: () => { const lama = st.riwayat; st.riwayat = []; catat(); tersimpan(); $('#isi').focus({preventScroll:true}); pesan('Riwayat dikosongkan', () => { st.riwayat = [...st.riwayat, ...lama.filter(x => !st.riwayat.some(y => y.id === x.id))]; segarkan('tersimpan', tersimpan); }); },
-  ics: pasangKalender, unduh: () => simpanBerkas(berkas.name, berkas), kirim: () => navigator.share({files:[berkas], title:aktif.judul}).catch(() => {}),
+  ics: pasangKalender, unduh: b => { const f = berkas[+b.dataset.i || 0]; simpanBerkas(f.name, f); }, kirim: () => navigator.share({files:berkas, title:aktif.judul}).catch(() => {}),
   salin: b => salin(teksBagi(aktif), b),
   cadang: () => simpanBerkas('cadangan-hikmah.json', JSON.stringify(st, null, 1), 'application/json'),
   ekspor: () => simpanBerkas('perubahan-materi.json', JSON.stringify({ubah:st.ubah, baru:st.draf, tinjauan:st.tinjau}, null, 1), 'application/json'),
