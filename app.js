@@ -436,8 +436,7 @@ async function salin(t, asalnya) {
   d.innerHTML = `<div class="dlg"><h2>Salin teks hikmah</h2><p>Browser ini memblokir salin otomatis. Teksnya sudah dipilih, jadi tinggal salin.</p><textarea readonly rows="10" aria-label="Teks hikmah" style="margin-top:14px">${esc(t)}</textarea><div class="aksi"><button data-a="tutup">Tutup</button></div></div>`;
   d.showModal(); const b = $('textarea', d); b.focus(); b.select();
 }
-const tglTeks = () => tglAktif || kini();
-const teksBagi = e => `*${e.judul}*\n${fmt(tglTeks())}${tglHijri(tglTeks()) ? ' / ' + tglHijri(tglTeks()) : ''}\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
+const teksBagi = e => `*${e.judul}*\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
 // Latar gambar dimuat saat pertama kali membagikan, supaya halaman tetap ringan
 const muatLatar = async w => {
   if (!window.LATAR) await new Promise(r => { const s = document.createElement('script'); s.src = 'foto.js'; s.onload = s.onerror = r; document.head.append(s); });
