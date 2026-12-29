@@ -150,3 +150,5 @@ header{min-height:76px}.merek{font-size:22px;line-height:1;gap:12px;white-space:
 
 /* Video panduan */
 .pandu{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:12px;height:auto;white-space:normal;font-weight:400;font-size:14px;line-height:1.45}.pandu img{border-radius:6px;flex:none}.pandu strong{display:block;font-size:16px}.film video{display:block;width:auto;max-width:100%;height:min(62dvh,640px);aspect-ratio:9/16;margin:0 auto;background:#241f21;border-radius:8px}.film h3{margin:20px 0 6px}.film p{margin:0 0 8px}
+
+.kendali button svg{width:18px;height:18px}.kendali [data-a=dengar-hening]{display:inline-flex;align-items:center;gap:7px}

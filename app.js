@@ -299,7 +299,7 @@ function pengaturan() {
   <div class="baris"><button class="utama" data-a="ics">Pasang ke kalender</button></div>
   ${bisaNotif ? `<label class="cek"><input type="checkbox" id="s-notif" ${s.notif ? 'checked' : ''}><span>Tampilkan notifikasi selama aplikasi terbuka</span></label>` : ''}</div>
   <h2>Data dan keilmiahan</h2><div class="atur"><p>Simpanan dan riwayat hanya ada di perangkat ini. Unduh cadangan sebelum mengganti ponsel atau browser.</p><div class="baris"><button data-a="cadang">Unduh cadangan</button><label class="tombol" for="pulih">Pulihkan cadangan</label><input type="file" id="pulih" accept=".json" hidden>${boleh ? '<a class="tombol" href="#redaksi">Edit materi</a>' : ''}</div>
-  <p class="kecil">Murattal: Mishary Rasyid Alafasy, melalui EveryAyah.com. Hadits dan bahasa Indonesia dibacakan oleh suara bawaan perangkat.</p></div></div>`;
+  <p class="kecil">Suara pembaca: Rawi untuk teks Arab dan Bian untuk bahasa Indonesia, keduanya suara buatan AI. Materi yang belum punya rekaman dibacakan oleh suara bawaan perangkat.</p></div></div>`;
   $('#s-tema').value = s.tema;
 }
 // Huruf Arab: [nama, huruf ayat, huruf hadits, penyesuai ukuran]. Ayat hanya memakai huruf yang lengkap tanda bacanya.
@@ -358,25 +358,40 @@ const tinggi = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight +
 const jenisDraf = () => { const j = $('#d-jenis').value; document.querySelectorAll('.form .ayat').forEach(x => x.hidden = j !== 'ayat'); document.querySelectorAll('.form .hadits').forEach(x => x.hidden = j !== 'hadits'); };
 
 // ---------- Audio ----------
+// Rekaman suara: a = Arab (Rawi), t = terjemahan (Bian).
+// Nilainya sidik teks; bila teksnya disunting, rekaman lama tidak dipakai dan suara perangkat yang membacakan.
+const SUARA = {"syukur-1":{a:"15pkhyw",t:"1idrcx0"},"iman-3":{a:"3g4anp",t:"1ls92bu"},"waktu-1":{a:"1jc9qdt",t:"1tk26ay"},"akhlak-2":{a:"93z6i5",t:"bcj1s3"},"ilmu-1":{a:"tehq4l",t:"177b3ou"},"sabar-2":{a:"1cofhy",t:"13dpooq"},"keluarga-1":{a:"12r5w13",t:"n4368y"},"akhirat-3":{a:"dekdgs",t:"1261hn"}};
+const sidik = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+const naskahSuara = e => ({a:arab(e), t:perawi(e) + '\n' + arti(e)});
+const rekaman = e => { const n = naskahSuara(e), r = SUARA[e.id] || {}; return Object.fromEntries(Object.keys(n).map(k => [k, r[k] === sidik(n[k]) && `suara/${e.id}-${k}.mp3`])); };
+// Satu pemutar dipakai berulang, sebab iPhone hanya mengizinkan pemutar yang dimulai dari ketukan
+const pemutar = new Audio();
 let putar = 0, au = null;
-const berhenti = () => { putar++; au?.pause(); au = null; window.speechSynthesis?.cancel(); const b = $('[data-a=dengar]'); if (b) b.innerHTML = ik('suara') + '<span>Dengarkan</span>'; };
+const berhenti = () => { putar++; au?.pause(); au = null; window.speechSynthesis?.cancel(); const b = $('[data-a=dengar]'); if (b) b.innerHTML = ik('suara') + '<span>Dengarkan</span>'; hening?.diam(); };
 const suara = b => speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').toLowerCase().startsWith(b));
 const lisan = s => s.replace(/ﷺ/g, ' shallallahu alaihi wa sallam ').replace(/ﷻ/g, ' azza wa jalla ').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const ucap = (t, b, no) => new Promise(ok => { const v = suara(b); if (!v || no !== putar) return ok(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = b === 'ar' ? .8 : .95; u.onend = u.onerror = ok; speechSynthesis.speak(u); });
-const mp3 = (f, no) => new Promise((ok, gagal) => { if (no !== putar) return ok(); au = new Audio(f); au.onended = ok; au.onerror = gagal; au.onpause = () => no !== putar && ok(); au.play().catch(gagal); });
+const mp3 = (f, no) => new Promise((ok, gagal) => { if (no !== putar) return ok(); au = pemutar; au.src = f; au.onended = ok; au.onerror = gagal; au.onpause = () => no !== putar && ok(); au.play().catch(gagal); });
+// Hanya ayat atau hadits dan terjemahannya yang dibacakan; tahap(0) saat Arab dimulai, tahap(1) saat terjemahan
+async function bacakan(e, no, tahap = () => {}) {
+  const tts = 'speechSynthesis' in window, r = rekaman(e);
+  if (!(r.a && r.t) && tts && !speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.addEventListener('voiceschanged', r, {once:true}); setTimeout(r, 1200); });
+  if (no !== putar) return; tahap(0);
+  try {
+    if (r.a) await mp3(r.a, no);
+    else if (0) for (const a of e.ayat) await mp3(`audio/${String(e.surah).padStart(3, 0)}${String(a).padStart(3, 0)}.mp3`, no);
+    else if (e.jenis === 'hadits' && tts) for (const k of e.arab.join(' ').split(/(?<=[.؟:،])\s+/)) await ucap(k, 'ar', no);
+    else if (e.jenis === 'ayat') pesan('Rekaman ayat ini belum tersedia. Yang dibacakan terjemahannya.');
+  } catch { if (no === putar) pesan('Audio ayat belum bisa diputar. Periksa koneksi, lalu coba lagi.'); }
+  if (no !== putar) return; tahap(1);
+  if (r.t) try { return await mp3(r.t, no); } catch { if (no !== putar) return; }
+  if (!(tts && suara('id'))) return pesan('Suara bahasa Indonesia belum ada di perangkat ini. Pasang lewat pengaturan suara perangkat.');
+  for (const t of [perawi(e), arti(e)]) if (t) for (const k of lisan(t).split(/(?<=[.?!])\s+/)) await ucap(k, 'id', no);
+}
 async function dengar(e) {
   if ($('[data-a=dengar] span').textContent === 'Hentikan') return berhenti();
   berhenti(); const no = putar; $('[data-a=dengar]').innerHTML = ik('stop') + '<span>Hentikan</span>';
-  const tts = 'speechSynthesis' in window;
-  if (tts && !speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.addEventListener('voiceschanged', r, {once:true}); setTimeout(r, 1200); });
-  try {
-    if (0) for (const a of e.ayat) await mp3(`audio/${String(e.surah).padStart(3, 0)}${String(a).padStart(3, 0)}.mp3`, no);
-    else if (e.jenis === 'hadits' && tts) for (const k of e.arab.join(' ').split(/(?<=[.؟:،])\s+/)) await ucap(k, 'ar', no);
-    else if (e.jenis === 'ayat') pesan('Rekaman murattal belum tersedia. Yang dibacakan terjemahan dan penjelasannya.');
-  } catch { if (no === putar) pesan('Audio ayat belum bisa diputar. Periksa koneksi, lalu coba lagi.'); }
-  if (no === putar && !(tts && suara('id'))) pesan('Suara bahasa Indonesia belum ada di perangkat ini. Pasang lewat pengaturan suara perangkat.');
-  else for (const t of [...(perawi(e) ? [perawi(e)] : []), arti(e), ...(kaki(e) ? ['Catatan terjemahan. ' + kaki(e)] : []), refDalil(e).replace(/^QS\. (.+): (.+)$/, 'Surah $1 ayat $2').replace(' no. ', ' nomor '), 'Penjelasan. ' + e.penjelasan, ...(faidah(e).length ? ['Faidah hadits. ' + faidah(e).map((f, i) => `${['Pertama', 'Kedua', 'Ketiga', 'Keempat', 'Kelima'][i] || 'Berikutnya'}, ${f}`).join(' ')] : []), 'Nasihat hari ini. ' + nasihat(e), 'Amal hari ini. ' + e.amal]) for (const k of lisan(t).split(/(?<=[.?!])\s+/)) await ucap(k, 'id', no);
-  if (no === putar) berhenti();
+  await bacakan(e, no); if (no === putar) berhenti();
 }
 
 // ---------- Simpan berkas, pengingat, dan bagikan ----------
@@ -531,10 +546,10 @@ let hening = null;
 function renungkan(e) {
   berhenti(); const d = $('#dialog'), L = langkah(e);
   d.className = 'hening'; d.setAttribute('aria-label', 'Renungkan: ' + e.judul); d.setAttribute('style', warna(e.tema));
-  d.innerHTML = `<i class="naik" aria-hidden="true"></i><div class="atas"><div class="alur" aria-hidden="true">${L.map(() => '<i><b></b></i>').join('')}</div><div class="kendali"><button data-a="jeda">Jeda</button><button data-a="tutup">Tutup</button></div></div><div class="bidang" aria-live="polite" tabindex="0"></div><div class="bawah"><button data-a="langkah" data-n="-1">Kembali</button><button data-a="langkah" data-n="1">Lanjut</button></div>`;
+  d.innerHTML = `<i class="naik" aria-hidden="true"></i><div class="atas"><div class="alur" aria-hidden="true">${L.map(() => '<i><b></b></i>').join('')}</div><div class="kendali"><button data-a="jeda">Jeda</button><button data-a="dengar-hening">${ik('suara')}<span>Dengarkan</span></button><button data-a="tutup">Tutup</button></div></div><div class="bidang" aria-live="polite" tabindex="0"></div><div class="bawah"><button data-a="langkah" data-n="-1">Kembali</button><button data-a="langkah" data-n="1">Lanjut</button></div>`;
   d.showModal();
   const naik = $('.naik', d), isi = $('.bidang', d), garis = [...d.querySelectorAll('.alur b')], total = L.reduce((n, l) => n + l.lama, 0);
-  let n = 0, lalu = 0, akhir = 0, jeda = tenang();
+  let n = 0, lalu = 0, akhir = 0, jeda = tenang(), bunyi = false;
   // Warna naik dari bawah mengikuti lamanya merenung
   const isiWarna = () => { naik.style.transform = `scaleY(${(L.slice(0, n).reduce((j, l) => j + l.lama, 0) + lalu) / total})`; };
   const tampil = () => {
@@ -544,15 +559,27 @@ function renungkan(e) {
   const tombol = () => { const b = $('[data-a=jeda]', d); b.textContent = jeda ? 'Lanjutkan' : 'Jeda'; b.hidden = tenang(); };
   const putaran = w0 => {
     if (hening !== diri) return; const dt = akhir ? Math.min(.1, (w0 - akhir) / 1000) : 0; akhir = w0;
-    if (!jeda) { lalu += dt; if (lalu >= L[n].lama) { if (n < L.length - 1) { n++; lalu = 0; tampil(); } else lalu = L[n].lama; } }
+    if (bunyi) { if (au?.duration) lalu = L[n].lama * Math.min(1, au.currentTime / au.duration); }
+    else if (!jeda) { lalu += dt; if (lalu >= L[n].lama) { if (n < L.length - 1) { n++; lalu = 0; tampil(); } else lalu = L[n].lama; } }
     garis[n].style.transform = `scaleX(${Math.min(1, lalu / L[n].lama)})`;
     isiWarna(); requestAnimationFrame(putaran);
   };
-  const diri = hening = {jeda:() => { jeda = !jeda; tombol(); }, geser:k => { const m = n + k; if (m < 0 || m >= L.length) return; n = m; lalu = 0; tampil(); }};
+  const labelSuara = () => { $('[data-a=dengar-hening]', d).innerHTML = ik(bunyi ? 'stop' : 'suara') + `<span>${bunyi ? 'Hentikan' : 'Dengarkan'}</span>`; };
+  const diri = hening = {
+    jeda:() => { jeda = !jeda; if (bunyi) { if (au) jeda ? au.pause() : au.play().catch(() => {}); else window.speechSynthesis?.[jeda ? 'pause' : 'resume'](); } tombol(); },
+    geser:k => { const m = n + k; if (m < 0 || m >= L.length) return; if (bunyi) berhenti(); n = m; lalu = 0; tampil(); },
+    diam:() => { if (bunyi) { bunyi = false; labelSuara(); } },
+    // Layar mengikuti bacaan: teks Arab, lalu terjemahan, kemudian renungan berjalan lagi
+    async dengar() {
+      if (bunyi) return berhenti();
+      berhenti(); window.speechSynthesis?.resume(); const no = putar; bunyi = true; jeda = false; labelSuara();
+      await bacakan(e, no, t => { n = t; lalu = 0; tampil(); if (tenang()) garis[n].style.transform = 'none'; });
+      if (no !== putar || hening !== diri) return; berhenti(); if (!tenang()) diri.geser(1);
+    }};
   tampil(); if (tenang()) { garis[0].style.transform = 'none'; const g = diri.geser; diri.geser = k => { g(k); garis[n].style.transform = 'none'; isiWarna(); }; } else requestAnimationFrame(putaran);
   isi.focus({preventScroll:true});
 }
-$('#dialog').addEventListener('close', () => { hening = null; $('#dialog').removeAttribute('style'); });
+$('#dialog').addEventListener('close', () => { if (hening) berhenti(); hening = null; $('#dialog').removeAttribute('style'); });
 
 // ---------- Navigasi ----------
 const MENU = [['beranda', 'rumah', 'Beranda'], ['kalender', 'kal', 'Kalender'], ['jelajah', 'cari', 'Jelajah'], ['tersimpan', 'simpan', 'Tersimpan'], ['pengaturan', 'atur', 'Atur']];
@@ -574,14 +601,14 @@ const buatId = () => 'draf-' + Date.now().toString(36);
 const segarkan = (h, f) => { if (location.hash === '#' + h || h === 'tersimpan' && location.hash === '#riwayat') f(); };
 const AKSI = {
   tab: b => { tab = b.dataset.t; document.querySelectorAll('[role=tab]').forEach(x => { const y = x === b; x.setAttribute('aria-selected', y); x.tabIndex = y ? 0 : -1; $('#isi-' + x.dataset.t).hidden = !y; }); },
-  renungkan: () => renungkan(aktif), jeda: () => hening?.jeda(), langkah: b => hening?.geser(+b.dataset.n),
+  renungkan: () => renungkan(aktif), jeda: () => hening?.jeda(), 'dengar-hening': () => hening?.dengar(), langkah: b => hening?.geser(+b.dataset.n),
   geser: b => { const d = tambah(tglAktif, +b.dataset.n); belumMulai(d) ? pesan('Ini hikmah pertama') : belumTiba(d) ? pesan('Hikmah berikutnya tampil pada harinya') : location.hash = 't-' + kunciTgl(d); },
   huruf: b => { st.set.huruf = b.dataset.h; catat(); terap(); document.querySelectorAll('.huruf button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   dengar: () => dengar(aktif), panduan, baca: () => modeBaca(aktif), artikel: b => artikelWeb(cari(b.dataset.id)), 'salin-artikel': b => salinArtikel(b.dataset.k, b), bagi: () => bagi(aktif), tutup: () => $('#dialog').close(),
   simpan: b => { const i = st.simpan.indexOf(aktif.id), ya = i < 0; ya ? st.simpan.unshift(aktif.id) : st.simpan.splice(i, 1); catat(); b.setAttribute('aria-pressed', ya); $('span', b).textContent = ya ? 'Tersimpan' : 'Simpan'; },
   hapus: b => { const lama = [...st.simpan]; st.simpan = st.simpan.filter(x => x !== b.dataset.id); catat(); tersimpan(); $('#isi').focus({preventScroll:true}); pesan('Dihapus dari simpanan', () => { st.simpan = lama; segarkan('tersimpan', tersimpan); }); },
   amal: b => { const k = kunciTgl(kini()), l = st.amal[k] ||= [], i = l.indexOf(aktif.id), ya = i < 0; ya ? l.push(aktif.id) : l.splice(i, 1); catat(); b.setAttribute('aria-pressed', ya); b.classList.toggle('utama', !ya); b.textContent = ya ? '✓ Sudah diamalkan' : 'Tandai selesai'; if (ya) pesan('Semoga Allah menerima amalmu'); },
-  ingat: () => { const d = $('#dialog'); if (d.open) d.close(); hening = null; d.removeAttribute('style'); d.className = ''; d.setAttribute('aria-label', 'Ingatkan amal'); d.innerHTML = `<div class="dlg"><h2>Ingatkan amal ini</h2><p>${esc(aktif.amal)}</p><form class="form" data-f="ingat"><label>Pukul<input type="time" id="i-jam" value="${esc(st.set.jamAmal)}" required></label><div class="aksi"><button class="utama">Pasang di kalender</button><button type="button" data-a="tutup">Batal</button></div></form></div>`; d.showModal(); },
+  ingat: () => { berhenti(); const d = $('#dialog'); if (d.open) d.close(); hening = null; d.removeAttribute('style'); d.className = ''; d.setAttribute('aria-label', 'Ingatkan amal'); d.innerHTML = `<div class="dlg"><h2>Ingatkan amal ini</h2><p>${esc(aktif.amal)}</p><form class="form" data-f="ingat"><label>Pukul<input type="time" id="i-jam" value="${esc(st.set.jamAmal)}" required></label><div class="aksi"><button class="utama">Pasang di kalender</button><button type="button" data-a="tutup">Batal</button></div></form></div>`; d.showModal(); },
   tema: b => { if (!$('#hasil')) { sar.q = sar.sumber = ''; sar.tema = b.dataset.t; return location.hash = 'jelajah'; } sar.tema = sar.tema === b.dataset.t ? '' : b.dataset.t; hasil(); },
   sumber: b => { sar.q = sar.tema = ''; sar.sumber = b.dataset.n; location.hash = 'jelajah'; },
   cari: () => { sar.q = sar.tema = sar.sumber = ''; location.hash = 'jelajah'; addEventListener('hashchange', () => $('#q')?.focus(), {once:true}); },
