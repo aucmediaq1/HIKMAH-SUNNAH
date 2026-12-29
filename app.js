@@ -85,7 +85,7 @@ const semua = () => [...naskah(), ...st.draf].filter(e => tayang(e.id));
 // Persetujuan yang lebih tua daripada teks asal yang tampil tidak lagi berlaku; catatannya tetap tersimpan.
 const sah = id => { const t = st.tinjau[id], u = st.ubah[id]; return t && !((asal(id)?.baru || 0) > t.t && (!u || u.tetap)) ? t : null; };
 const kolam = () => st.set.ditinjau ? semua().filter(e => sah(e.id)) : semua();
-const cari = id => (boleh ? urut() : semua()).find(e => e.id === id);
+const cari = id => (boleh ? urut() : terbit(semua())).find(e => e.id === id);
 const kunciTgl = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
 const dariKunci = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const tambah = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -106,6 +106,10 @@ const untuk = d => {
   }
   return k.find(e => e.id === giliran.urutan[n]);
 };
+// Tanggal yang belum tiba, dan materi yang belum pernah tayang, hanya terlihat oleh pengelola
+const belumTiba = d => boleh !== true && d > kini();
+const terbit = l => { if (boleh === true) return l; untuk(kini()); const s = new Set(giliran.urutan.slice(0, Math.max(0, hariKe(kini())) + 1)); return l.filter(e => s.has(e.id)); };
+const terbuka = () => terbit(kolam());
 const fmt = (d, o = {weekday:'long', day:'numeric', month:'long', year:'numeric'}) => d.toLocaleDateString('id-ID', o).replace(/\bMin(ggu)?\b/, 'Ahad');
 // Awal bulan menurut Kalender Hijriah Indonesia (Kemenag). Tambahkan tahun berikutnya setelah Kemenag menerbitkannya;
 // di luar tabel dipakai hitungan Umm al-Qura. Pengelola bisa menggeser awal bulan sehari sesuai sidang isbat.
@@ -168,7 +172,7 @@ const warna = t => { return `--l1:${PALET[t] || PALET.syukur};--l2:${KREM}`; };
 const tanda = `<svg class="tanda" viewBox="20 88 532 528" aria-hidden="true"><path d="${LOGO}"/></svg>`, pita = '<p class="pita" translate="no">Abu<br>Ubaidillah<br>com</p>';
 
 const tenang = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-const pekan = tgl => `<nav class="pekan" aria-label="Pilih hari">${[-3, -2, -1, 0, 1, 2, 3].map(n => { const d = tambah(tgl, n), k = kunciTgl(d); if (belumMulai(d)) return `<i>${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></i>`; return `<a href="#t-${k}" ${n ? '' : 'aria-current="date"'} class="${+d === +kini() ? 'kini' : ''}" aria-label="${fmt(d)}">${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></a>`; }).join('')}</nav>`;
+const pekan = tgl => `<nav class="pekan" aria-label="Pilih hari">${[-3, -2, -1, 0, 1, 2, 3].map(n => { const d = tambah(tgl, n), k = kunciTgl(d); if (belumMulai(d) || belumTiba(d)) return `<i>${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></i>`; return `<a href="#t-${k}" ${n ? '' : 'aria-current="date"'} class="${+d === +kini() ? 'kini' : ''}" aria-label="${fmt(d)}">${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></a>`; }).join('')}</nav>`;
 let tab = 'renungan';
 // Bidang dalil yang lebih tinggi dari layar menempel di tepi bawahnya
 const lekat = () => { const p = $('.pentas'); if (p) p.style.setProperty('--atas', Math.min(84, innerHeight - p.offsetHeight - 20) + 'px'); };
@@ -210,7 +214,7 @@ function lihat(e, tgl) {
 // ---------- Beranda ----------
 const tombolAmal = e => { const ya = (st.amal[kunciTgl(kini())] || []).includes(e.id); return `<button class="${ya ? '' : 'utama'}" data-a="amal" aria-pressed="${ya}">${ya ? '✓ Sudah diamalkan' : 'Tandai selesai'}</button>`; };
 const tombolSimpan = e => { const ya = st.simpan.includes(e.id); return `<button data-a="simpan" aria-pressed="${ya}">${ik('simpan')}<span>${ya ? 'Tersimpan' : 'Simpan'}</span></button>`; };
-const rakTema = () => `<div class="tema rak" role="group" aria-label="Pilih tema">${Object.entries(TEMA).filter(([k]) => kolam().some(e => e.tema === k)).map(([k, v]) => `<button data-a="tema" data-t="${k}" style="${warna(k)}"><strong>${v}</strong><b>${kolam().filter(e => e.tema === k).length} hikmah</b></button>`).join('')}</div>`;
+const rakTema = () => `<div class="tema rak" role="group" aria-label="Pilih tema">${Object.entries(TEMA).filter(([k]) => terbuka().some(e => e.tema === k)).map(([k, v]) => `<button data-a="tema" data-t="${k}" style="${warna(k)}"><strong>${v}</strong><b>${terbuka().filter(e => e.tema === k).length} hikmah</b></button>`).join('')}</div>`;
 const PINTAS = [['ayat', 'Ayat', 'sumber', 'QA'], ['hadits', 'Hadits', 'sumber', 'HD'], ['kal', 'Kalender', 'kalender'], ['cari', 'Cari', 'cari'], ['simpan', 'Tersimpan', 'tersimpan'], ['jam', 'Riwayat', 'riwayat'], ['acak', 'Acak', 'acak'], ['lonceng', 'Pengingat', 'pengingat']];
 const sosial = ([n, akun, u, d, penuh]) => `<a href="${u}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="${penuh ? 'pn' : ''}"><path d="${d}"/></svg><span>${n}<b>${akun.replace('ahcom', 'ah<wbr>com').replace('ah.com', 'ah<wbr>.com')}</b></span></a>`;
 function beranda() {
@@ -238,7 +242,7 @@ const sar = {q:'', tema:'', sumber:''};
 const polos = s => s.normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/['‘’`ʿʾ-]/g, '').toLowerCase();
 function hasil() {
   const kata = polos(sar.q).split(/\s+/).filter(Boolean);
-  const l = kolam().filter(e => (!sar.tema || e.tema === sar.tema) && (!sar.sumber || (sar.sumber === 'QA' ? e.jenis === 'ayat' : sar.sumber === 'HD' ? e.jenis === 'hadits' : e.kitab === sar.sumber)) &&
+  const l = terbuka().filter(e => (!sar.tema || e.tema === sar.tema) && (!sar.sumber || (sar.sumber === 'QA' ? e.jenis === 'ayat' : sar.sumber === 'HD' ? e.jenis === 'hadits' : e.kitab === sar.sumber)) &&
     (t => kata.every(k => t.includes(k)))(polos([e.judul, refDalil(e), TEMA[e.tema], perawi(e), e.terjemah, e.penjelasan, nasihat(e), e.amal, faidah(e).join(' '), tafsir(e).t, e.arab.join(' ')].join(' '))));
   $('#hasil').innerHTML = `<p class="kecil" style="margin-bottom:10px">${l.length} hikmah</p>` + (l.length ? baris(l) : '<div class="kosong"><p>Tidak ada hikmah yang cocok.</p><button data-a="lepas">Hapus pencarian dan filter</button></div>');
   document.querySelectorAll('.tema button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === sar.tema));
@@ -256,8 +260,8 @@ function kalender() {
   const y = bln.getFullYear(), m = bln.getMonth(), n = new Date(y, m + 1, 0).getDate(), geser = (bln.getDay() + 6) % 7, dibaca = new Set(st.riwayat.map(r => r.id));
   const a = hijri(bln), z = hijri(new Date(y, m, n)), rentang = !a ? '' : a.b === z.b ? `${a.b} ${a.t} H` : `${a.b}${a.t === z.t ? '' : ` ${a.t}`} – ${z.b} ${z.t} H`;
   const sel = d => { const h = hijri(d); return h ? `<small${h.h === '1' ? ' class="awal"' : ''}>${h.h}</small>` : ''; }, awal = HIJRIAH.map((_, i) => i).filter(i => i && awalBulan(i) >= tambah(bln, -31) && awalBulan(i) < new Date(y, m + 3, 1));
-  $('#isi').innerHTML = `<div class="lebar hal"><h1>Kalender hikmah</h1><p>Hikmah harian dimulai ${fmt(MULAI, {day:'numeric', month:'long', year:'numeric'})}. Pilih tanggal untuk membuka pesannya. Tanggal berwarna menandai hikmah yang pernah kamu baca. Angka kecil adalah tanggal Hijriah menurut kalender Kemenag.</p><div class="bulan"><button data-a="bulan" data-n="-1" ${bln <= MULAI ? 'disabled' : ''} aria-label="Bulan sebelumnya">${ik('kiri')}</button><h2>${fmt(bln, {month:'long', year:'numeric'})}<small>${rentang}</small></h2><button data-a="bulan" data-n="1" aria-label="Bulan berikutnya">${ik('kanan')}</button></div>
-  <div class="kal">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Ahad'].map(h => `<b>${h}</b>`).join('')}${'<i></i>'.repeat(geser)}${Array.from({length:n}, (_, i) => { const d = new Date(y, m, i + 1); if (belumMulai(d)) return `<i class="lewat"><strong>${i + 1}</strong>${sel(d)}</i>`; const e = untuk(d); return `<a href="#t-${kunciTgl(d)}" class="${+d === +kini() ? 'kini' : ''} ${e && dibaca.has(e.id) ? 'baca' : ''}" style="${warna(e?.tema)}" aria-label="${fmt(d)}, ${tglHijri(d)}: ${esc(e?.judul)}"><strong>${i + 1}</strong>${sel(d)}<span>${esc(e?.judul)}</span></a>`; }).join('')}</div>
+  $('#isi').innerHTML = `<div class="lebar hal"><h1>Kalender hikmah</h1><p>Hikmah harian dimulai ${fmt(MULAI, {day:'numeric', month:'long', year:'numeric'})}. Pilih tanggal untuk membuka pesannya.${boleh ? ' Tanggal yang belum tiba hanya terlihat olehmu.' : ' Hikmah berikutnya terbuka setiap hari.'} Tanggal berwarna menandai hikmah yang pernah kamu baca. Angka kecil adalah tanggal Hijriah menurut kalender Kemenag.</p><div class="bulan"><button data-a="bulan" data-n="-1" ${bln <= MULAI ? 'disabled' : ''} aria-label="Bulan sebelumnya">${ik('kiri')}</button><h2>${fmt(bln, {month:'long', year:'numeric'})}<small>${rentang}</small></h2><button data-a="bulan" data-n="1" aria-label="Bulan berikutnya">${ik('kanan')}</button></div>
+  <div class="kal">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Ahad'].map(h => `<b>${h}</b>`).join('')}${'<i></i>'.repeat(geser)}${Array.from({length:n}, (_, i) => { const d = new Date(y, m, i + 1); if (belumMulai(d) || belumTiba(d)) return `<i class="lewat"><strong>${i + 1}</strong>${sel(d)}</i>`; const e = untuk(d); return `<a href="#t-${kunciTgl(d)}" class="${+d === +kini() ? 'kini' : ''} ${e && dibaca.has(e.id) ? 'baca' : ''}" style="${warna(e?.tema)}" aria-label="${fmt(d)}, ${tglHijri(d)}: ${esc(e?.judul)}"><strong>${i + 1}</strong>${sel(d)}<span>${esc(e?.judul)}</span></a>`; }).join('')}</div>
   ${awal.length ? `<section class="awalan"><h2>Awal bulan Hijriah</h2><ul>${awal.map(i => `<li><strong>1 ${HIJRIAH[i][1]} ${HIJRIAH[i][2]} H</strong><span>${fmt(awalBulan(i))}</span>${boleh ? `<select data-isbat="${i}" aria-label="Sesuaikan awal ${HIJRIAH[i][1]} ${HIJRIAH[i][2]} H">${[[0, 'Sesuai kalender Kemenag'], [-1, 'Isbat: maju, sehari lebih awal'], [1, 'Isbat: mundur, sehari lebih lambat']].filter(([v]) => v === isbat(i) || bisaGeser(i, v)).map(([v, t]) => `<option value="${v}"${v === isbat(i) ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}</li>`).join('')}</ul><p class="kecil">Awal Ramadan, Syawal, dan Zulhijah menunggu hasil sidang isbat.${boleh ? ' Bila hasilnya berbeda, ubah pilihannya di sini; gambar bagikan ikut menyesuaikan.' : ''}</p></section>` : ''}</div>`;
 }
 
@@ -279,7 +283,7 @@ function pengaturan() {
   <label>Ukuran tulisan Arab<input type="range" id="s-arab" min="24" max="52" value="${+s.arab}"></label>
   <label>Ukuran tulisan Indonesia<input type="range" id="s-latin" min="15" max="24" value="${+s.latin}"></label>
   <label>Tampilan<select id="s-tema"><option value="ikut">Ikuti perangkat</option><option value="terang">Terang</option><option value="gelap">Gelap</option></select></label>
-  <label class="cek"><input type="checkbox" id="s-ditinjau" ${s.ditinjau ? 'checked' : Object.keys(st.tinjau).some(sah) ? '' : 'disabled'}><span>Hanya tampilkan konten yang sudah ditinjau<br><span class="kecil">${semua().filter(e => sah(e.id)).length} dari ${semua().length} konten sudah ditinjau.${Object.keys(st.tinjau).some(sah) ? '' : ' Pilihan ini bisa dipakai setelah ada yang ditinjau.'}</span></span></label></div>
+  <label class="cek"><input type="checkbox" id="s-ditinjau" ${s.ditinjau ? 'checked' : Object.keys(st.tinjau).some(sah) ? '' : 'disabled'}><span>Hanya tampilkan konten yang sudah ditinjau<br><span class="kecil">${terbit(semua()).filter(e => sah(e.id)).length} dari ${semua().length} konten sudah ditinjau.${Object.keys(st.tinjau).some(sah) ? '' : ' Pilihan ini bisa dipakai setelah ada yang ditinjau.'}</span></span></label></div>
   <h2 id="b-pengingat" tabindex="-1">Pengingat harian</h2><div class="atur"><p>Pengingat dipasang di aplikasi kalender ponselmu, jadi tetap berbunyi walaupun aplikasi ini ditutup. Isinya hikmah untuk 50 hari ke depan.</p>
   <div class="baris"><label>Baca hikmah pukul<input type="time" id="s-jam" value="${esc(s.jam)}"></label><label>Ingatkan amal pukul<input type="time" id="s-jamAmal" value="${esc(s.jamAmal)}"></label></div>
   <div class="baris"><button class="utama" data-a="ics">Pasang ke kalender</button></div>
@@ -380,7 +384,7 @@ const icsTeks = s => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,
 const lipat = s => { const o = []; let b = '', n = 0; for (const c of s) { const l = new TextEncoder().encode(c).length; if (n + l > 73) { o.push(b); b = ' '; n = 1; } b += c; n += l; } o.push(b); return o.join('\r\n'); };
 const acara = (d, jam, uid, judul, ket) => { const t = kunciTgl(d).replaceAll('-', '') + 'T' + jam.replace(':', '') + '00'; return ['BEGIN:VEVENT', `UID:${uid}@hikmah-harian`, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + t, 'DURATION:PT10M', 'SUMMARY:' + icsTeks(judul), 'DESCRIPTION:' + icsTeks(ket), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTeks(judul), 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']; };
 const ics = l => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hikmah Sunnah//ID', 'CALSCALE:GREGORIAN', ...l, 'END:VCALENDAR'].map(lipat).join('\r\n') + '\r\n';
-const pasangKalender = () => { const l = []; for (let i = 0; i < 50; i++) { const d = tambah(kini(), i), e = untuk(d); if (!e) return pesan('Belum ada konten untuk dipasang'); const k = kunciTgl(d); l.push(...acara(d, st.set.jam || '05:30', 'baca-' + k, 'Hikmah: ' + e.judul, `${perawi(e) ? perawi(e) + '\n\n' : ''}${kutip(e)}\n${kaki(e) ? `Catatan terjemahan: ${kaki(e)}\n` : ''}\n${refDalil(e)}\n\n${e.penjelasan}`), ...acara(d, st.set.jamAmal || '20:00', 'amal-' + k, 'Amal hari ini', e.amal)); } simpanBerkas('hikmah-sunnah.ics', ics(l), 'text/calendar'); };
+const pasangKalender = () => { const l = []; for (let i = 0; i < 50; i++) { const d = tambah(kini(), i), e = untuk(d); if (!e) return pesan('Belum ada konten untuk dipasang'); const k = kunciTgl(d); if (belumTiba(d)) { const t = 'Buka hikmah hari ini: ' + location.href.split('#')[0] + '#t-' + k; l.push(...acara(d, st.set.jam || '05:30', 'baca-' + k, 'Hikmah hari ini', t), ...acara(d, st.set.jamAmal || '20:00', 'amal-' + k, 'Amal hari ini', t)); continue; } l.push(...acara(d, st.set.jam || '05:30', 'baca-' + k, 'Hikmah: ' + e.judul, `${perawi(e) ? perawi(e) + '\n\n' : ''}${kutip(e)}\n${kaki(e) ? `Catatan terjemahan: ${kaki(e)}\n` : ''}\n${refDalil(e)}\n\n${e.penjelasan}`), ...acara(d, st.set.jamAmal || '20:00', 'amal-' + k, 'Amal hari ini', e.amal)); } simpanBerkas('hikmah-sunnah.ics', ics(l), 'text/calendar'); };
 
 // Bila papan klip diblokir browser, salin lewat cara lama; bila itu pun gagal, tampilkan teksnya untuk disalin sendiri
 async function salin(t, asalnya) {
@@ -547,7 +551,7 @@ const MENU = [['beranda', 'rumah', 'Beranda'], ['kalender', 'kal', 'Kalender'], 
 function rute(fokus) {
   berhenti(); if ($('#dialog').open) $('#dialog').close(); warnaBilah(); tab = 'renungan';
   const h = location.hash.slice(1) || 'beranda', m = h.match(/^([htr])-(.+)$/);
-  if (m?.[1] === 't' && /^\d{4}-\d\d-\d\d$/.test(m[2])) { const d = dariKunci(m[2]); belumMulai(d) ? location.replace('#kalender') : lihat(untuk(d), d); }
+  if (m?.[1] === 't' && /^\d{4}-\d\d-\d\d$/.test(m[2])) { const d = dariKunci(m[2]); boleh === null && belumTiba(d) ? $('#isi').innerHTML = '<p class="muat">Memeriksa akses…</p>' : belumMulai(d) || belumTiba(d) ? location.replace('#kalender') : lihat(untuk(d), d); }
   else if (m?.[1] === 'h' && cari(m[2])) lihat(cari(m[2]), null);
   else if ((m?.[1] === 'r' || h === 'redaksi') && !boleh) $('#isi').innerHTML = `<p class="muat">${boleh === null ? 'Memeriksa akses…' : 'Halaman ini hanya untuk pengelola aplikasi.'}</p>`;
   else if (m?.[1] === 'r') tinjau(m[2]);
@@ -563,7 +567,7 @@ const segarkan = (h, f) => { if (location.hash === '#' + h || h === 'tersimpan' 
 const AKSI = {
   tab: b => { tab = b.dataset.t; document.querySelectorAll('[role=tab]').forEach(x => { const y = x === b; x.setAttribute('aria-selected', y); x.tabIndex = y ? 0 : -1; $('#isi-' + x.dataset.t).hidden = !y; }); },
   renungkan: () => renungkan(aktif), jeda: () => hening?.jeda(), langkah: b => hening?.geser(+b.dataset.n),
-  geser: b => { const d = tambah(tglAktif, +b.dataset.n); belumMulai(d) ? pesan('Ini hikmah pertama') : location.hash = 't-' + kunciTgl(d); },
+  geser: b => { const d = tambah(tglAktif, +b.dataset.n); belumMulai(d) ? pesan('Ini hikmah pertama') : belumTiba(d) ? pesan('Hikmah berikutnya tampil pada harinya') : location.hash = 't-' + kunciTgl(d); },
   huruf: b => { st.set.huruf = b.dataset.h; catat(); terap(); document.querySelectorAll('.huruf button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   dengar: () => dengar(aktif), baca: () => modeBaca(aktif), artikel: b => artikelWeb(cari(b.dataset.id)), 'salin-artikel': b => salinArtikel(b.dataset.k, b), bagi: () => bagi(aktif), tutup: () => $('#dialog').close(),
   simpan: b => { const i = st.simpan.indexOf(aktif.id), ya = i < 0; ya ? st.simpan.unshift(aktif.id) : st.simpan.splice(i, 1); catat(); b.setAttribute('aria-pressed', ya); $('span', b).textContent = ya ? 'Tersimpan' : 'Simpan'; },
@@ -575,7 +579,7 @@ const AKSI = {
   cari: () => { sar.q = sar.tema = sar.sumber = ''; location.hash = 'jelajah'; addEventListener('hashchange', () => $('#q')?.focus(), {once:true}); },
   lepas: () => { sar.q = sar.tema = sar.sumber = ''; jelajah(); $('#q').focus(); },
   semua: () => { st.set.ditinjau = false; catat(); dispatchEvent(new Event('hashchange')); pesan('Semua hikmah ditampilkan'); },
-  acak: () => { const k = kolam(); if (k.length) location.hash = 'h-' + k[Math.floor(Math.random() * k.length)].id; },
+  acak: () => { const k = terbuka(); if (k.length) location.hash = 'h-' + k[Math.floor(Math.random() * k.length)].id; },
   bulan: b => { bln = new Date(bln.getFullYear(), bln.getMonth() + +b.dataset.n, 1); kalender(); },
   kosongkan: () => { const lama = st.riwayat; st.riwayat = []; catat(); tersimpan(); $('#isi').focus({preventScroll:true}); pesan('Riwayat dikosongkan', () => { st.riwayat = [...st.riwayat, ...lama.filter(x => !st.riwayat.some(y => y.id === x.id))]; segarkan('tersimpan', tersimpan); }); },
   ics: pasangKalender, unduh: () => simpanBerkas(berkas.name, berkas), kirim: () => navigator.share({files:[berkas], title:aktif.judul}).catch(() => {}),
