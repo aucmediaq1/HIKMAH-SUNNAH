@@ -238,6 +238,7 @@ function beranda() {
   <div class="samping">
     <section class="tugas"><h2>Amal hari ini</h2><p>${esc(e.amal)}</p><div class="aksi">${tombolAmal(e)}<button data-a="ingat">Ingatkan saya</button></div></section>
     <nav class="pintas" aria-label="Pintasan">${PINTAS.map(([i, t, a, n]) => /^(sumber|cari|acak)$/.test(a) ? `<button data-a="${a}" ${n ? `data-n="${n}"` : ''}>${ik(i)}<span>${t}</span></button>` : `<a href="#${a}">${ik(i)}<span>${t}</span></a>`).join('')}</nav>
+    <button class="pandu" data-a="panduan"><img src="panduan.jpg" alt="" width="72" height="72"><span><strong>Panduan aplikasi</strong>Video 1 menit, termasuk cara memasang di layar depan ponsel</span></button>
   </div>
   ${boleh ? `<section class="kelola"><div><h2>Edit materi</h2><p>${semua().length} dari ${urut().length} materi sudah tayang. Bagian ini hanya tampil untukmu.</p></div><div class="aksi">${artikel(e) ? `<button class="utama" data-a="artikel" data-id="${e.id}">Artikel hari ini untuk web</button>` : ''}<a class="tombol ${artikel(e) ? '' : 'utama'}" href="#redaksi">Buka daftar materi</a><button data-a="draf-baru">Tulis materi baru</button></div></section>` : ''}
   <section class="lajur"><h2>Pilih tema</h2>${rakTema()}</section>
@@ -286,7 +287,7 @@ function tersimpan() {
 const bisaNotif = 'Notification' in window && !window.claude && location.protocol !== 'file:';
 function pengaturan() {
   const s = st.set;
-  $('#isi').innerHTML = `<div class="lebar hal"><h1>Atur aplikasi</h1><div class="atur">
+  $('#isi').innerHTML = `<div class="lebar hal"><h1>Atur aplikasi</h1><div class="aksi"><button data-a="panduan">Lihat video panduan</button></div><div class="atur">
   <div class="contoh" style="${warna('syukur')}"><p class="arab quran" lang="ar">﴿${(asal('sabar-1') || HIKMAH.find(e => e.surah)).arab[0]}﴾</p><p class="terj">Contoh tulisan</p></div>
   <div role="group" aria-labelledby="j-huruf"><h3 id="j-huruf">Huruf Arab</h3><div class="huruf">${Object.entries(HURUF).map(([k, [n, a]]) => `<button data-a="huruf" data-h="${k}" aria-pressed="${HURUF[k] === huruf()}"><span lang="ar" dir="rtl" style='font-family:${a}'>ٱلۡحَمۡدُ لِلَّهِ</span>${n}</button>`).join('')}</div><p class="kecil">Traditional Arabic dipakai pada hadits bila terpasang di perangkatmu. Untuk ayat, atau bila belum terpasang, dipakai Scheherazade New yang mirip.</p></div>
   <label>Ukuran tulisan Arab<input type="range" id="s-arab" min="24" max="52" value="${+s.arab}"></label>
@@ -510,6 +511,14 @@ function modeBaca(e) {
   d.showModal(); d.scrollTop = 0;
 }
 
+// ---------- Video panduan ----------
+function panduan() {
+  berhenti(); const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Panduan aplikasi');
+  d.innerHTML = `<div class="dlg film"><h2>Panduan aplikasi</h2><video src="panduan.mp4" poster="panduan-sampul.jpg" controls playsinline preload="metadata"></video><p class="kecil" id="film-gagal" hidden>Video belum bisa diputar. Periksa sambungan internet, lalu buka lagi.</p><h3>Pasang di layar depan ponsel</h3><p><strong>iPhone:</strong> buka lewat Safari, tekan Bagikan, lalu Tambah ke Layar Utama. Bila tombol Bagikan tidak terlihat, tekan titik tiga lebih dahulu.</p><p><strong>Android:</strong> buka lewat Chrome, tekan titik tiga, lalu Tambahkan ke layar utama.</p><div class="aksi"><button data-a="tutup">Tutup</button></div></div>`;
+  const v = $('video', d); v.onerror = () => { $('#film-gagal').hidden = false; }; d.addEventListener('close', () => v.pause(), {once:true});
+  d.showModal(); d.scrollTop = 0; v.play().catch(() => {});
+}
+
 // ---------- Mode Renungkan ----------
 const kata = t => t.split(/\s+/).length;
 const langkah = e => [
@@ -568,7 +577,7 @@ const AKSI = {
   renungkan: () => renungkan(aktif), jeda: () => hening?.jeda(), langkah: b => hening?.geser(+b.dataset.n),
   geser: b => { const d = tambah(tglAktif, +b.dataset.n); belumMulai(d) ? pesan('Ini hikmah pertama') : belumTiba(d) ? pesan('Hikmah berikutnya tampil pada harinya') : location.hash = 't-' + kunciTgl(d); },
   huruf: b => { st.set.huruf = b.dataset.h; catat(); terap(); document.querySelectorAll('.huruf button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
-  dengar: () => dengar(aktif), baca: () => modeBaca(aktif), artikel: b => artikelWeb(cari(b.dataset.id)), 'salin-artikel': b => salinArtikel(b.dataset.k, b), bagi: () => bagi(aktif), tutup: () => $('#dialog').close(),
+  dengar: () => dengar(aktif), panduan, baca: () => modeBaca(aktif), artikel: b => artikelWeb(cari(b.dataset.id)), 'salin-artikel': b => salinArtikel(b.dataset.k, b), bagi: () => bagi(aktif), tutup: () => $('#dialog').close(),
   simpan: b => { const i = st.simpan.indexOf(aktif.id), ya = i < 0; ya ? st.simpan.unshift(aktif.id) : st.simpan.splice(i, 1); catat(); b.setAttribute('aria-pressed', ya); $('span', b).textContent = ya ? 'Tersimpan' : 'Simpan'; },
   hapus: b => { const lama = [...st.simpan]; st.simpan = st.simpan.filter(x => x !== b.dataset.id); catat(); tersimpan(); $('#isi').focus({preventScroll:true}); pesan('Dihapus dari simpanan', () => { st.simpan = lama; segarkan('tersimpan', tersimpan); }); },
   amal: b => { const k = kunciTgl(kini()), l = st.amal[k] ||= [], i = l.indexOf(aktif.id), ya = i < 0; ya ? l.push(aktif.id) : l.splice(i, 1); catat(); b.setAttribute('aria-pressed', ya); b.classList.toggle('utama', !ya); b.textContent = ya ? '✓ Sudah diamalkan' : 'Tandai selesai'; if (ya) pesan('Semoga Allah menerima amalmu'); },
