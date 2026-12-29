@@ -141,3 +141,6 @@ h1,.dlg h2,.penuh h2,.lajur>h2,.hal>h2,.bulan h2,.kelola h2,.papan h2,.tema stro
 .awalan{margin-top:36px}.awalan ul{list-style:none;margin:12px 0;padding:0}.awalan li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:4px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--garis)}.awalan h2{font-family:var(--klasik);font-weight:400;font-size:26px}
 
 .nasihat{margin-top:28px;padding:22px 24px 24px;background:var(--pucat);border-radius:5px}.nasihat p{font-family:var(--klasik);font-size:calc(var(--latin)*1.4);line-height:1.4;text-wrap:pretty}
+
+/* Logo dan nama aplikasi */
+header{min-height:76px}.merek{font-size:25px;line-height:.98;gap:12px;white-space:normal;width:min-content;min-height:56px}.merek svg{width:56px;height:56px;flex:none}@media(max-width:819px){header{min-height:72px}}
