@@ -274,7 +274,7 @@ const bisaNotif = 'Notification' in window && !window.claude && location.protoco
 function pengaturan() {
   const s = st.set;
   $('#isi').innerHTML = `<div class="lebar hal"><h1>Atur aplikasi</h1><div class="atur">
-  <div class="contoh" style="${warna('syukur')}"><p class="arab quran" lang="ar">﴿${asal('sabar-1').arab[0]}﴾</p><p class="terj">Contoh tulisan</p></div>
+  <div class="contoh" style="${warna('syukur')}"><p class="arab quran" lang="ar">﴿${(asal('sabar-1') || HIKMAH.find(e => e.surah)).arab[0]}﴾</p><p class="terj">Contoh tulisan</p></div>
   <div role="group" aria-labelledby="j-huruf"><h3 id="j-huruf">Huruf Arab</h3><div class="huruf">${Object.entries(HURUF).map(([k, [n, a]]) => `<button data-a="huruf" data-h="${k}" aria-pressed="${HURUF[k] === huruf()}"><span lang="ar" dir="rtl" style='font-family:${a}'>ٱلۡحَمۡدُ لِلَّهِ</span>${n}</button>`).join('')}</div><p class="kecil">Traditional Arabic dipakai pada hadits bila terpasang di perangkatmu. Untuk ayat, atau bila belum terpasang, dipakai Scheherazade New yang mirip.</p></div>
   <label>Ukuran tulisan Arab<input type="range" id="s-arab" min="24" max="52" value="${+s.arab}"></label>
   <label>Ukuran tulisan Indonesia<input type="range" id="s-latin" min="15" max="24" value="${+s.latin}"></label>
