@@ -134,6 +134,7 @@ const htmlKaki = e => kaki(e) ? `<p class="kaki"><b>Catatan terjemahan:</b> ${es
 const RAWI = /^(Dari [^:"“]{5,160}(?:berkata|bersabda|berdoa)\s*:)\s*/;
 const perawi = e => e.jenis === 'hadits' ? e.perawi || e.terjemah.match(RAWI)?.[1] || '' : '';
 const arti = e => (e.perawi ? e.terjemah : e.terjemah.replace(RAWI, '')).replace(/"([^"]+)"/g, '“$1”');
+const FIRMAN = "Allah Subhanahu wa Ta'ala berfirman:";
 const htmlRawi = e => perawi(e) ? `<p class="rawi">${esc(perawi(e))}</p>` : '';
 const kutip = e => e.jenis === 'ayat' ? /["“]/.test(e.terjemah) ? e.terjemah : `“${e.terjemah}”` : arti(e) + (e.riwayat ? `\n(${e.riwayat})` : '');
 // Dalil panjang ditampilkan intinya saja; lengkapnya di mode Baca. Bila teksnya disunting dan potongannya tidak lagi sama persis, dalil tampil utuh
@@ -205,12 +206,12 @@ function lihat(e, tgl) {
   $('#isi').innerHTML = `<div class="hari" style="${warna(e.tema)}">
   ${tgl ? pekan(tgl) : ''}
   <section class="pentas" aria-label="Dalil"><div class="kop">${tanda}${pita}</div><div class="bidang">
-    ${a ? '<p class="arab qala" lang="ar">قَالَ اللَّهُ تَعَالَى:</p>' : ''}
+    ${a ? `<p class="rawi">${FIRMAN}</p>` : ''}
     ${pk ? `${pk.r ? `<p class="rawi">${esc(pk.r)}</p>` : ''}<p class="arab ${a ? 'quran' : ''}" lang="ar">${esc(pk.ar)}</p>` : `${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p>`}
     <p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>
   </div></section>
   <div class="naskah">
-    <div><p class="tgl">${tgl ? `${fmt(tgl)}<br>${tglHijri(tgl)}` : esc(TEMA[e.tema])}</p><h1>${esc(e.judul)}</h1>${a ? '<p class="kecil">Allah Ta\'ala berfirman:</p>' : ''}<p class="terj">${esc(pk ? pk.t + (a || !e.riwayat ? '' : `\n(${e.riwayat})`) : kutip(e))}</p>${pk && !pk.k ? '' : htmlKaki(e)}${pk ? `<p class="lengkap">Ini penggalan intinya. <button data-a="baca">Baca ${a ? 'ayat' : 'hadits'} lengkap</button></p>` : ''}<div class="ajak"><button class="utama" data-a="renungkan">Renungkan ${menit(e)} menit</button><button data-a="salin">${ik('salin')}<span>Salin</span></button></div></div>
+    <div><p class="tgl">${tgl ? `${fmt(tgl)}<br>${tglHijri(tgl)}` : esc(TEMA[e.tema])}</p><h1>${esc(e.judul)}</h1><p class="terj">${esc(pk ? pk.t + (a || !e.riwayat ? '' : `\n(${e.riwayat})`) : kutip(e))}</p>${pk && !pk.k ? '' : htmlKaki(e)}${pk ? `<p class="lengkap">Ini penggalan intinya. <button data-a="baca">Baca ${a ? 'ayat' : 'hadits'} lengkap</button></p>` : ''}<div class="ajak"><button class="utama" data-a="renungkan">Renungkan ${menit(e)} menit</button><button data-a="salin">${ik('salin')}<span>Salin</span></button></div></div>
     <div class="dok"><button data-a="dengar">${ik('suara')}<span>Dengarkan</span></button>${tombolSimpan(e)}<button data-a="baca">${ik('baca')}<span>Baca</span></button><button data-a="bagi">${ik('bagi')}<span>Bagikan</span></button></div>
     <div class="tab" role="tablist" aria-label="Isi hikmah">${Object.entries(isi).map(([k, [j]]) => `<button role="tab" id="tab-${k}" data-a="tab" data-t="${k}" aria-controls="isi-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${j}</button>`).join('')}</div>
     ${Object.entries(isi).map(([k, [, t]]) => `<div class="panel" role="tabpanel" id="isi-${k}" aria-labelledby="tab-${k}" ${k === tab ? '' : 'hidden'}>${t}</div>`).join('')}
@@ -446,7 +447,7 @@ async function gambar(e) {
     x.restore(); kx += 2 * R + 10; kx += teks(t, kx, ky + 1, `400 17px ${F}`) + 26;
   }
   // Judul besar di atas; dalil di bawah. Dalil pendek tampil bersama teks Arabnya, dalil panjang cukup penggalan intinya
-  const ATAS = 244, BAWAH = 1212, pk = pokok(e), ar = pk ? pk.ar : arab(e), badan = pk ? pk.t : rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? "Allah Ta'ala berfirman:" : pk ? pk.r : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
+  const ATAS = 244, BAWAH = 1212, pk = pokok(e), ar = pk ? pk.ar : arab(e), badan = pk ? pk.t : rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? FIRMAN : pk ? pk.r : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
   const susun = (s, pakaiArab) => {
     const n = u => Math.round(u * s); let uj = Math.min(92, n(92)), j = blok(e.judul, uj, 900, {t:1.04, imbang:1}); while ((j.l.length > 2 || j.lebar > 900) && uj > 58) j = blok(e.judul, uj -= 4, 900, {t:1.04, imbang:1});
     const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = pakaiArab && blok(ar, n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 18), b = blok(badan, n(45), L - 20), k = (pk ? pk.k : kaki(e)) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
@@ -505,14 +506,14 @@ async function salinArtikel(k, b) {
 }
 function modeBaca(e) {
   const d = $('#dialog'), b = (j, t) => t ? `<h3>${j}</h3><p style="white-space:pre-line">${esc(t)}</p>` : ''; d.className = 'penuh'; d.setAttribute('aria-label', 'Mode baca');
-  d.innerHTML = `<div class="dlg"><div class="alat"><button class="utama" data-a="salin">${ik('salin')}<span>Salin</span></button><button data-a="tutup">Tutup</button></div><h2>${esc(e.judul)}</h2>${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar" >${esc(arab(e))}</p><p class="terj">${esc(kutip(e))}</p>${htmlKaki(e)}<p class="ref">${esc(refDalil(e))}</p>${b('Penjelasan', e.penjelasan)}${faidah(e).length ? `<h3>Faidah hadits</h3><ol class="faidah">${faidah(e).map(f => `<li>${esc(f)}</li>`).join('')}</ol>` : ''}${b('Nasihat hari ini', nasihat(e))}${b('Tafsir', tafsir(e).t && tafsir(e).t + (tafsir(e).r ? `\n(${tafsir(e).r})` : ''))}${b('Atsar salaf', e.atsar)}${b('Amal hari ini', e.amal)}</div>`;
+  d.innerHTML = `<div class="dlg"><div class="alat"><button class="utama" data-a="salin">${ik('salin')}<span>Salin</span></button><button data-a="tutup">Tutup</button></div><h2>${esc(e.judul)}</h2>${e.jenis === 'ayat' ? `<p class="rawi">${FIRMAN}</p>` : htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar" >${esc(arab(e))}</p><p class="terj">${esc(kutip(e))}</p>${htmlKaki(e)}<p class="ref">${esc(refDalil(e))}</p>${b('Penjelasan', e.penjelasan)}${faidah(e).length ? `<h3>Faidah hadits</h3><ol class="faidah">${faidah(e).map(f => `<li>${esc(f)}</li>`).join('')}</ol>` : ''}${b('Nasihat hari ini', nasihat(e))}${b('Tafsir', tafsir(e).t && tafsir(e).t + (tafsir(e).r ? `\n(${tafsir(e).r})` : ''))}${b('Atsar salaf', e.atsar)}${b('Amal hari ini', e.amal)}</div>`;
   d.showModal(); d.scrollTop = 0;
 }
 
 // ---------- Mode Renungkan ----------
 const kata = t => t.split(/\s+/).length;
 const langkah = e => [
-  {j:'', lama:Math.max(9, kata(arab(e)) / 2.2), h:`${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p><p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>`},
+  {j:'', lama:Math.max(9, kata(arab(e)) / 2.2), h:`${e.jenis === 'ayat' ? `<p class="rawi">${FIRMAN}</p>` : htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p><p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>`},
   {j:'Artinya', lama:Math.max(8, kata(e.terjemah + ' ' + kaki(e)) / 3), h:`<p class="${e.terjemah.length > 260 ? 'sedang' : 'besar'}">${esc(kutip(e))}</p>${htmlKaki(e)}`},
   {j:'Nasihat hari ini', ada:nasihat(e), lama:Math.max(14, kata(nasihat(e)) / 2), h:`<p class="${nasihat(e).length > 150 ? 'sedang' : 'besar'}">${esc(nasihat(e))}</p>`},
   {j:'Amal hari ini', ada:e.amal, lama:14, h:`<p class="besar">${esc(e.amal)}</p>`}].filter(l => l.ada !== '');
