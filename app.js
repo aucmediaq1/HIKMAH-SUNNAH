@@ -427,10 +427,8 @@ async function salin(t, asalnya) {
   d.innerHTML = `<div class="dlg"><h2>Salin teks hikmah</h2><p>Browser ini memblokir salin otomatis. Teksnya sudah dipilih, jadi tinggal salin.</p><textarea readonly rows="10" aria-label="Teks hikmah" style="margin-top:14px">${esc(t)}</textarea><div class="aksi"><button data-a="tutup">Tutup</button></div></div>`;
   d.showModal(); const b = $('textarea', d); b.focus(); b.select();
 }
-// Tanggal pada gambar bisa diganti di jendela Bagikan tanpa mengubah jadwal harian
-let tglBagi = null;
-const tglGambar = () => tglBagi || tglAktif || kini();
-const teksBagi = e => `*${e.judul}*\n${fmt(tglGambar())}${tglHijri(tglGambar()) ? ' / ' + tglHijri(tglGambar()) : ''}\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
+const tglTeks = () => tglAktif || kini();
+const teksBagi = e => `*${e.judul}*\n${fmt(tglTeks())}${tglHijri(tglTeks()) ? ' / ' + tglHijri(tglTeks()) : ''}\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
 // Latar gambar dimuat saat pertama kali membagikan, supaya halaman tetap ringan
 const muatLatar = async w => {
   if (!window.LATAR) await new Promise(r => { const s = document.createElement('script'); s.src = 'foto.js'; s.onload = s.onerror = r; document.head.append(s); });
@@ -452,10 +450,10 @@ const rapi = t => (t || '').trim().replace(/(^|[\s(“])"/g, '$1“').replace(/"
 const siapHuruf = e => { const [, ha, hh] = huruf(); return Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.allSettled([document.fonts.load(`50px ${e.jenis === 'ayat' ? ha : hh}`, arab(e)), ...[400, 700].map(b => document.fonts.load(`${b} 40px ${G.F}`))])]); };
 async function gambar(e) {
   const ayat = e.jenis === 'ayat', [, ha, hh, hk] = huruf(), fa = ayat ? ha : hh, {W, M, F} = G, L = W - 2 * M, warna = PALET[e.tema] || ZAITUN;
-  const [latar] = await Promise.all([muatLatar(warna), siapHuruf(e)]), {x, lukis, teks, blok, tulis, jadi} = kanvas(warna, latar), tgl = tglGambar();
-  // Kepala: logo, nama aplikasi, tanggal, dan pita nama
+  const [latar] = await Promise.all([muatLatar(warna), siapHuruf(e)]), {x, lukis, teks, blok, tulis, jadi} = kanvas(warna, latar);
+  // Kepala: logo, nama aplikasi, dan pita nama (tanpa tanggal, supaya gambar bisa dibagikan kapan saja)
   lukis(LOGO, M, 70, 84 / 528, KREM, 20, 88);
-  teks('HIKMAH SUNNAH', M + 106, 91, `400 36px ${F}`); teks(fmt(tgl) + (tglHijri(tgl) ? ' / ' + tglHijri(tgl) : ''), M + 106, 134, `400 23px ${F}`);
+  teks('HIKMAH SUNNAH', M + 106, 113, `400 40px ${F}`);
   x.fillStyle = PEKAT; x.beginPath(); x.moveTo(837, 0); x.lineTo(1050, 0); x.lineTo(975, 197); x.lineTo(837, 197); x.fill(); lukis(NAMA, 857, 115, 104 / 465);
   // Kaki: tiga akun saja, rapat di kiri seperti di Instagram
   let kx = M; const ky = 1277, R = 15.5;
@@ -496,12 +494,11 @@ async function gambar2(e) {
 }
 let berkas = [];
 async function bagi(e) {
-  const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Bagikan hikmah'); d.innerHTML = '<div class="dlg"><h2>Menyiapkan gambar…</h2></div>'; if (!d.open) { tglBagi = null; d.addEventListener('close', () => { tglBagi = null; }, {once:true}); d.showModal(); }
+  const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Bagikan hikmah'); d.innerHTML = '<div class="dlg"><h2>Menyiapkan gambar…</h2></div>'; if (!d.open) d.showModal();
   berkas = (await Promise.all([gambar(e), gambar2(e)])).filter(Boolean).map((b, i) => new File([b], `hikmah-${e.id}${i ? '-2' : ''}.jpg`, {type:'image/jpeg'}));
   let bisa = false; try { bisa = !window.claude && navigator.canShare?.({files:berkas}); } catch {}
   const dua = berkas.length > 1;
-  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="duo" style="margin-bottom:16px"><label>Tanggal di gambar<input type="date" id="g-tgl" value="${kunciTgl(tglGambar())}"></label></div><p class="kecil" style="margin:-4px 0 16px">${tglHijri(tglGambar())}${hijri(tglGambar())?.kira ? ', perkiraan' : ', menurut kalender Kemenag'}.${boleh ? ' Bila hasil sidang isbat berbeda, ubah di halaman Kalender.' : ''}</p><div class="geser">${berkas.map((f, i) => `<img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}">`).join('')}</div><div class="aksi">${bisa ? `<button class="utama" data-a="kirim">Bagikan ${dua ? 'kedua gambar' : 'gambar'}</button>` : ''}${berkas.map((_, i) => `<button class="${bisa || i ? '' : 'utama'}" data-a="unduh" data-i="${i}">Simpan gambar${dua ? ' ' + (i + 1) : ''}</button>`).join('')}<button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div><p class="kecil" style="margin-top:12px">Untuk Instagram, simpan gambarnya lalu unggah dari galeri.${dua ? ' Keduanya bisa diunggah sebagai satu postingan geser, atau gambar 1 saja.' : ''}</p></div>`;
-  $('#g-tgl').onchange = ev => { const v = ev.target.value; if (!v) return; tglBagi = new Date(+v.slice(0, 4), v.slice(5, 7) - 1, +v.slice(8)); bagi(e); };
+  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="geser">${berkas.map((f, i) => `<img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}">`).join('')}</div><div class="aksi">${bisa ? `<button class="utama" data-a="kirim">Bagikan ${dua ? 'kedua gambar' : 'gambar'}</button>` : ''}${berkas.map((_, i) => `<button class="${bisa || i ? '' : 'utama'}" data-a="unduh" data-i="${i}">Simpan gambar${dua ? ' ' + (i + 1) : ''}</button>`).join('')}<button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div><p class="kecil" style="margin-top:12px">Untuk Instagram, simpan gambarnya lalu unggah dari galeri.${dua ? ' Keduanya bisa diunggah sebagai satu postingan geser, atau gambar 1 saja.' : ''}</p></div>`;
 }
 // Artikel siap tempel ke web; hanya untuk pengelola. Teks yang tampil adalah suntingan terakhir pengelola bila ada
 const artikel = e => { const d = e.artikel ?? (e.lepas ? null : ARTIKEL[e.id]); return d?.isi ? {...d, isi:d.isi.split('\n\n').map(p => HARAKAT[p] || p).join('\n\n')} : null; };
