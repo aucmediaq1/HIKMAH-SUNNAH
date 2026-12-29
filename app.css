@@ -153,5 +153,5 @@ header{min-height:76px}.merek{font-size:22px;line-height:1;gap:12px;white-space:
 
 .kendali button svg{width:18px;height:18px}.kendali [data-a=dengar-hening]{display:inline-flex;align-items:center;gap:7px}
 
-/* Tombol berbagi di bawah tiap gambar */
-.geser figure{margin:0;min-width:0}.geser figcaption{display:grid;gap:8px;margin-top:10px}.geser figcaption button{width:100%;min-height:44px;padding:8px 6px;display:flex;align-items:center;justify-content:center;gap:8px}.geser figcaption svg{width:20px;height:20px;flex:none}.tujuan{margin-bottom:18px}.tujuan p{margin-bottom:10px}
+/* Tombol simpan di bawah tiap gambar */
+.geser figure{margin:0;min-width:0}.geser figcaption{display:grid;gap:8px;margin-top:10px}.geser figcaption button{width:100%;min-height:44px;padding:8px 6px;display:flex;align-items:center;justify-content:center;gap:8px}.geser figcaption svg{width:20px;height:20px;flex:none}

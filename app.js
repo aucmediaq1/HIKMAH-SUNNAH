@@ -399,15 +399,6 @@ async function dengar(e) {
 }
 
 // ---------- Simpan berkas, pengingat, dan bagikan ----------
-// Membuka menu berbagi ponsel. Bila tidak tersedia, gambar disimpan dan pilihan aplikasi tujuan ditampilkan.
-async function kirimGambar(i) {
-  const f = i === undefined ? berkas : [berkas[+i]];
-  try { if (navigator.canShare?.({files:f})) return await navigator.share({files:f}); } catch (x) { if (x.name === 'AbortError') return; }
-  const t = $('.tujuan'); if (!t) return;
-  for (const b of f) await simpanBerkas(b.name, b);
-  t.innerHTML = `<p>Menu berbagi tidak tersedia di sini. Simpan gambarnya, buka aplikasi tujuan, lalu pilih gambar itu dari galeri:</p><div class="aksi">${[['WhatsApp', 'https://wa.me/'], ['Instagram', 'https://www.instagram.com/'], ['Facebook', 'https://www.facebook.com/'], ['TikTok', 'https://www.tiktok.com/upload']].map(([n, u]) => `<a class="tombol" target="_blank" rel="noopener" href="${u}">${n}</a>`).join('')}</div>`;
-  t.hidden = false; t.scrollIntoView({block:'nearest'});
-}
 // Halaman web tidak bisa menulis langsung ke galeri. Di iPhone jalannya lewat menu berbagi (Simpan Gambar); di Android unduhan muncul di Galeri.
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(navigator.userAgent);
 async function simpanGambar(i) {
@@ -511,12 +502,11 @@ let berkas = [];
 async function bagi(e) {
   const d = $('#dialog'); d.className = ''; d.setAttribute('aria-label', 'Bagikan hikmah'); d.innerHTML = '<div class="dlg"><h2>Menyiapkan gambar…</h2></div>'; if (!d.open) d.showModal();
   berkas = (await Promise.all([gambar(e), gambar2(e)])).filter(Boolean).map((b, i) => new File([b], `hikmah-${e.id}${i ? '-2' : ''}.jpg`, {type:'image/jpeg'}));
-  const dua = berkas.length > 1, bisaDua = (() => { try { return dua && !window.claude && !!navigator.canShare?.({files:berkas}); } catch { return false; } })();
-  // Di bawah tiap gambar ada tombol berbagi dan simpan
-  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="geser">${berkas.map((f, i) => `<figure><img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}"><figcaption><button class="utama" data-a="kirim" data-i="${i}" aria-label="Bagikan gambar${dua ? ' ' + (i + 1) : ''}">${ik('bagi')}<span>Bagikan</span></button><button data-a="unduh" data-i="${i}" aria-label="Simpan gambar${dua ? ' ' + (i + 1) : ''}">${ik('unduhan')}<span>Simpan</span></button></figcaption></figure>`).join('')}</div>
+  const dua = berkas.length > 1;
+  // Di bawah tiap gambar ada tombol simpan
+  d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="geser">${berkas.map((f, i) => `<figure><img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}"><figcaption><button class="utama" data-a="unduh" data-i="${i}" aria-label="Simpan gambar${dua ? ' ' + (i + 1) : ''}">${ik('unduhan')}<span>Simpan</span></button></figcaption></figure>`).join('')}</div>
   ${IOS ? '<p class="kecil" style="margin:-6px 0 16px">Supaya masuk ke Foto: tekan Simpan, lalu pilih “Simpan Gambar”. Bisa juga tekan lama gambarnya.</p>' : ANDROID ? '<p class="kecil" style="margin:-6px 0 16px">Gambar yang disimpan ada di Galeri, biasanya di album Download.</p>' : ''}
-  <div class="tujuan" role="status" hidden></div>
-  <div class="aksi">${bisaDua ? `<button data-a="kirim">Bagikan kedua gambar</button>` : ''}<button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div></div>`;
+  <div class="aksi"><button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div></div>`;
 }
 // Artikel siap tempel ke web; hanya untuk pengelola. Teks yang tampil adalah suntingan terakhir pengelola bila ada
 const artikel = e => { const d = e.artikel ?? (e.lepas ? null : ARTIKEL[e.id]); return d?.isi ? {...d, isi:d.isi.split('\n\n').map(p => HARAKAT[p] || p).join('\n\n')} : null; };
@@ -641,7 +631,7 @@ const AKSI = {
   acak: () => { const k = terbuka(); if (k.length) location.hash = 'h-' + k[Math.floor(Math.random() * k.length)].id; },
   bulan: b => { bln = new Date(bln.getFullYear(), bln.getMonth() + +b.dataset.n, 1); kalender(); },
   kosongkan: () => { const lama = st.riwayat; st.riwayat = []; catat(); tersimpan(); $('#isi').focus({preventScroll:true}); pesan('Riwayat dikosongkan', () => { st.riwayat = [...st.riwayat, ...lama.filter(x => !st.riwayat.some(y => y.id === x.id))]; segarkan('tersimpan', tersimpan); }); },
-  ics: pasangKalender, unduh: b => simpanGambar(b.dataset.i), kirim: b => kirimGambar(b.dataset.i),
+  ics: pasangKalender, unduh: b => simpanGambar(b.dataset.i),
   salin: b => salin(teksBagi(aktif), b),
   cadang: () => simpanBerkas('cadangan-hikmah.json', JSON.stringify(st, null, 1), 'application/json'),
   ekspor: () => simpanBerkas('perubahan-materi.json', JSON.stringify({ubah:st.ubah, baru:st.draf, tinjauan:st.tinjau}, null, 1), 'application/json'),
