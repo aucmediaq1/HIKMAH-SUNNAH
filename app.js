@@ -182,11 +182,15 @@ const status = e => sah(e.id) ? `<span class="status ok">Ditinjau oleh ${esc(sah
 // Warna bumi dari unggahan Abu Ubaidillah Com: zaitun, kayu, batu, dan tanah liat dengan tulisan krem
 const KREM = '#e8e3dc', PEKAT = '#241f21';
 // Warna dari AUC Brand Guideline; khaki #91826b tidak dipakai di bawah tulisan karena kurang kontras
-const HIJAU = '#374f15', COKLAT = '#452e15', ZAITUN = '#57533c', GELAP = '#3c3432', HANGAT = '#4d4240';
-const PALET = {iman:HIJAU, syukur:ZAITUN, waktu:COKLAT, akhlak:GELAP, ilmu:HIJAU, sabar:ZAITUN, keluarga:COKLAT, akhirat:GELAP, taubat:HANGAT, saudara:HIJAU};
+const HIJAU = '#374f15', COKLAT = '#452e15', ZAITUN = '#57533c';
+const PALET = {iman:HIJAU, syukur:ZAITUN, waktu:COKLAT, akhlak:ZAITUN, ilmu:HIJAU, sabar:COKLAT, keluarga:ZAITUN, akhirat:HIJAU, taubat:COKLAT, saudara:HIJAU};
 const warna = t => { return `--l1:${PALET[t] || PALET.syukur};--l2:${KREM}`; };
 const tanda = `<svg class="tanda" viewBox="20 88 532 528" aria-hidden="true"><path d="${LOGO}"/></svg>`, pita = `<p class="pita"><svg viewBox="0 0 465 291" role="img" aria-label="Abu Ubaidillah com"><path d="${NAMA}"/></svg></p>`;
 
+const KEPALA = e => e.jenis === 'ayat' ? !e.surah || !/: /.test(e.ref) ? e.ref : `(${e.surah}:${e.ref.split(': ')[1]})\nSurah ${e.ref.replace(/^QS\. /, '').split(':')[0]}` : /Muttafaq/.test(e.riwayat) ? 'HR. Al-Bukhari\ndan Muslim' : (!e.riwayat ? refDalil(e) : e.riwayat.replace(/^HR\. Bukhari/, 'HR. Al-Bukhari') + (!/,| dan /.test(e.riwayat) && /(no\.|nomor)\s+/.test(e.takhrij?.[0] || '') ? '\n' + e.takhrij[0].replace(/^.*?((no\.|nomor)\s+)/, 'no. ') : ''));
+// Judul besar berselang-seling pada kisi lima kolom, seperti pembuka Micro Blog di panduan merek
+const jenjang = t => { const kata = t.split(/\s+/), maks = Math.max(10, ...kata.map(k => k.length)), l = []; for (const k of kata) { const n = l.length ? l.at(-1) + ' ' + k : ''; if (n && n.length <= maks) l[l.length - 1] = n; else l.push(k); }
+  return `<span class="jenjang" style="--n:${Math.max(...l.map(x => x.length))};--b:${l.length}">${l.map((x, i) => `<span style="--i:${i}"><i>${esc(x)}</i></span>`).join(' ')}</span>`; };
 const tenang = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pekan = tgl => `<nav class="pekan" aria-label="Pilih hari">${[-3, -2, -1, 0, 1, 2, 3].map(n => { const d = tambah(tgl, n), k = kunciTgl(d); if (belumMulai(d) || belumTiba(d)) return `<i>${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></i>`; return `<a href="#t-${k}" ${n ? '' : 'aria-current="date"'} class="${+d === +kini() ? 'kini' : ''}" aria-label="${fmt(d)}">${fmt(d, {weekday:'short'})}<b>${d.getDate()}</b></a>`; }).join('')}</nav>`;
 let tab = 'renungan';
@@ -212,10 +216,10 @@ function lihat(e, tgl) {
     rujukan:['Rujukan', `<dl><dt>Tema</dt><dd>${esc(TEMA[e.tema])}</dd>${a ? `<dt>Ayat</dt><dd>${esc(e.ref)}</dd>` : `<dt>Kitab</dt><dd>${esc(refDalil(e))}</dd><dt>Derajat</dt><dd>${esc(e.derajat)}</dd><dt>Riwayat</dt><dd>${esc(e.riwayat)}</dd>${e.takhrij.length ? `<dt>Takhrij</dt><dd>${e.takhrij.map(esc).join('<br>')}</dd>` : ''}`}</dl>${!e.lepas && INTI[e.id]?.catatan ? `<section><h2>Catatan derajat</h2><p>${esc(INTI[e.id].catatan)}</p></section>` : ''}${ri.length ? `<section><h2>Rujukan inti</h2><ul class="inti">${ri.map(x => `<li><strong>${x.n}</strong>${taut(x.u, x.ar ? `<bdi lang="ar">${esc(x.t)}</bdi>` : esc(x.t))}</li>`).join('')}</ul><p class="kecil">Halaman dorar.net dan Maktabah Syamilah sudah dicocokkan. Tulisan Islamway adalah bacaan pendukung dan isinya belum diperiksa.</p></section>` : ''}${asal(e.id)?.ringkas && !e.lepas && e.hid ? `<section><h2>Teks lengkap</h2><p>Yang dikutip di sini adalah bagian pokok haditsnya. Teks lengkapnya ada di ${taut(`https://hadeethenc.com/id/browse/hadith/${e.hid}`, 'HadeethEnc.com')}.</p></section>` : ''}<section><h2>Sumber teks</h2><ul class="kecil">${sumber(e).map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>`]};
   $('#isi').innerHTML = `<div class="hari" style="${warna(e.tema)}">
   ${tgl ? pekan(tgl) : ''}
-  <section class="pentas" aria-label="Dalil"><div class="kop">${tanda}${pita}</div><div class="bidang">
+  <section class="pentas" aria-label="Dalil"><div class="kop">${tanda}${pita}</div><div class="bidang"><p class="kepala">${esc(KEPALA(e))}</p>
     ${a ? `<p class="rawi">${FIRMAN}</p>` : ''}
     ${pk ? `${pk.r ? `<p class="rawi">${esc(pk.r)}</p>` : ''}<p class="arab ${a ? 'quran' : ''}" lang="ar">${esc(pk.ar)}</p>` : `${htmlRawi(e)}<p class="${kelasArab(e)}" lang="ar">${esc(arab(e))}</p>`}
-    <p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>
+    ${a ? '' : `<p class="ref">${esc(refDalil(e))}${e.derajat ? ` <span>${esc(e.derajat)}</span>` : ''}</p>`}
   </div></section>
   <div class="naskah">
     <div><p class="tgl">${tgl ? `${fmt(tgl)}<br>${tglHijri(tgl)}` : esc(TEMA[e.tema])}</p><h1>${esc(e.judul)}</h1><p class="terj">${esc(pk ? pk.t + (a || !e.riwayat ? '' : `\n(${e.riwayat})`) : kutip(e))}</p>${pk && !pk.k ? '' : htmlKaki(e)}${pk ? `<p class="lengkap">Ini penggalan intinya. <button data-a="baca">Baca ${a ? 'ayat' : 'hadits'} lengkap</button></p>` : ''}<div class="ajak"><button class="utama" data-a="renungkan">Renungkan ${menit(e)} menit</button><button data-a="salin">${ik('salin')}<span>Salin</span></button></div></div>
@@ -233,12 +237,13 @@ const tombolSimpan = e => { const ya = st.simpan.includes(e.id); return `<button
 const rakTema = () => `<div class="tema rak" role="group" aria-label="Pilih tema">${Object.entries(TEMA).filter(([k]) => terbuka().some(e => e.tema === k)).map(([k, v]) => `<button data-a="tema" data-t="${k}" style="${warna(k)}"><strong>${v}</strong><b>${terbuka().filter(e => e.tema === k).length} hikmah</b></button>`).join('')}</div>`;
 const PINTAS = [['ayat', 'Ayat', 'sumber', 'QA'], ['hadits', 'Hadits', 'sumber', 'HD'], ['kal', 'Kalender', 'kalender'], ['cari', 'Cari', 'cari'], ['simpan', 'Tersimpan', 'tersimpan'], ['jam', 'Riwayat', 'riwayat'], ['acak', 'Acak', 'acak'], ['lonceng', 'Pengingat', 'pengingat']];
 const sosial = ([n, akun, u, d, penuh]) => `<a href="${u}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="${penuh ? 'pn' : ''}"><path d="${d}"/></svg><span>${n}<b>${akun.replace('ahcom', 'ah<wbr>com').replace('ah.com', 'ah<wbr>.com')}</b></span></a>`;
+let sudahMasuk = false;
 function beranda() {
   const e = untuk(kini()); if (!e) return lihat(null, kini());
   aktif = e; tglAktif = kini();
-  $('#isi').innerHTML = `<div class="depan">
+  $('#isi').innerHTML = `<div class="depan ${sudahMasuk ? '' : 'masuk'}">
   <section class="utamakan" style="${warna(e.tema)}" aria-labelledby="j-hari"><div class="kop">${tanda}<p class="tgl">${fmt(kini())}<br>${tglHijri(kini())}</p>${pita}</div>
-    <div><h1 id="j-hari">${esc(e.judul)}</h1><p class="pesan">${esc(nasihat(e) || e.penjelasan)}</p><p class="ref">Dalil: ${esc(refDalil(e))}</p></div>
+    <div><h1 id="j-hari">${jenjang(e.judul)}</h1><p class="pesan">${esc(nasihat(e) || e.penjelasan)}</p><p class="ref">Dalil: ${esc(refDalil(e))}</p></div>
     <div class="ajak"><a class="tombol utama" href="#hari-ini">Buka hikmah</a><button data-a="renungkan">Renungkan ${menit(e)} menit</button></div>
     <div class="dok lima"><button data-a="dengar">${ik('suara')}<span>Dengarkan</span></button><button data-a="baca">${ik('baca')}<span>Baca</span></button><button data-a="salin">${ik('salin')}<span>Salin</span></button>${tombolSimpan(e)}<button data-a="bagi">${ik('bagi')}<span>Bagikan</span></button></div>
   </section>
@@ -250,6 +255,7 @@ function beranda() {
   ${boleh ? `<section class="kelola"><div><h2>Edit materi</h2><p>${semua().length} dari ${urut().length} materi sudah tayang. Bagian ini hanya tampil untukmu.</p></div><div class="aksi">${artikel(e) ? `<button class="utama" data-a="artikel" data-id="${e.id}">Artikel hari ini untuk web</button>` : ''}<a class="tombol ${artikel(e) ? '' : 'utama'}" href="#redaksi">Buka daftar materi</a><button data-a="draf-baru">Tulis materi baru</button></div></section>` : ''}
   <section class="lajur"><h2>Pilih tema</h2>${rakTema()}</section>
   <section class="lajur ikuti"><div class="papan"><svg class="cap" viewBox="20 88 532 528" aria-hidden="true"><path d="${LOGO}"/></svg><div><h2>Abu Ubaidillah Com</h2><p>Ikuti untuk faidah ilmu lainnya.</p></div></div><div class="akun">${Object.values(SOSIAL).map(sosial).join('')}</div></section></div>`;
+  setTimeout(() => { sudahMasuk = true; }, 1200);
 }
 
 const baris = (l, x = () => '') => `<ul class="daftar">${l.map(e => `<li style="${warna(e.tema)}"><i class="titik"></i><a href="#h-${e.id}"><div><strong>${esc(e.judul)}</strong><span>${esc(refDalil(e))}, ${esc(TEMA[e.tema])}</span></div></a>${x(e)}</li>`).join('')}</ul>`;
@@ -367,7 +373,7 @@ const jenisDraf = () => { const j = $('#d-jenis').value; document.querySelectorA
 // ---------- Audio ----------
 // Rekaman suara: a = Arab (Rawi), t = terjemahan, n = nasihat, m = amal (Bian).
 // Nilainya sidik teks; bila teksnya disunting, rekaman lama tidak dipakai dan suara perangkat yang membacakan.
-const SUARA = {"syukur-1":{t:"1idrcx0",n:"6re72v",m:["bfcy0v"]},"iman-3":{a:"3g4anp",t:"1ls92bu",n:"1ysf04l",m:["4apsup","1dyzlzn"]},"waktu-1":{t:"1tk26ay",n:"10ntey",m:["kg9p6s"]},"akhlak-2":{a:"93z6i5",t:"bcj1s3",n:"km4y5w",m:["ptxwtz","1z0rcxq"]},"ilmu-1":{t:"177b3ou",n:"vjry8i",m:["17gcuue"]},"sabar-2":{a:"1cofhy",t:"13dpooq",n:"1y8d7kz",m:["18gakmz"]},"keluarga-1":{t:"n4368y",n:"4kd342",m:["cuuex9"]},"akhirat-3":{a:"dekdgs",t:"1261hn",n:"1e2xfv8",m:["kfe3a3"]}};
+const SUARA = {"taubat-1":{t:"9h9y6f",n:"au0731",m:["1j80iap"]},"syukur-1":{t:"1idrcx0",n:"6re72v",m:["bfcy0v"]},"iman-3":{a:"3g4anp",t:"1ls92bu",n:"1ysf04l",m:["4apsup","1dyzlzn"]},"waktu-1":{t:"1tk26ay",n:"10ntey",m:["kg9p6s"]},"akhlak-2":{a:"93z6i5",t:"bcj1s3",n:"km4y5w",m:["ptxwtz","1z0rcxq"]},"ilmu-1":{t:"177b3ou",n:"vjry8i",m:["17gcuue"]},"sabar-2":{a:"1cofhy",t:"13dpooq",n:"1y8d7kz",m:["18gakmz"]},"keluarga-1":{t:"n4368y",n:"4kd342",m:["cuuex9"]},"akhirat-3":{a:"dekdgs",t:"1261hn",n:"1e2xfv8",m:["kfe3a3"]}};
 const sidik = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 const polosan = s => String(s || '').toLowerCase().replace(/[^a-z]/g, ''); // tanda baca dan spasi tidak mengubah rekaman
 // Ayat dibacakan rekaman asli Syaikh Mahir al-Mu'aiqly (EveryAyah.com), bukan suara buatan
@@ -455,25 +461,30 @@ const muatLatar = async w => {
   const i = new Image(); i.src = window.LATAR?.[w] || ''; try { await i.decode(); return i; } catch { return null; }
 };
 // Gambar 4:5 menurut AUC Brand Guideline: tepi 70, lima kolom. Gambar pertama memakai templat Penggalan Ayat, gambar kedua templat Micro Blog
-const G = {W:1080, H:1350, M:70, K2:262, F:'Arimo'};
+const G = {W:1080, H:1350, M:70, K2:262, F:'Helvetica, Arimo'};
 function kanvas(warna, latar) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), {W, H, F} = G; c.width = W; c.height = H; x.fillStyle = warna; x.fillRect(0, 0, W, H); if (latar) x.drawImage(latar, 0, 0, W, H);
+  const hr = (f, d) => { x.font = f; x.letterSpacing = d ? '0px' : (-.02 * parseFloat(f.split(' ')[1])).toFixed(2) + 'px'; };
   const lukis = (d, kiri, atas, k, isi = KREM, x0 = 0, y0 = 0) => { x.save(); x.translate(kiri, atas); x.scale(k, k); x.translate(-x0, -y0); x.fillStyle = isi; x.fill(new Path2D(d)); x.restore(); };
-  const teks = (t, kiri, y, f, rata = 'left') => { x.direction = 'ltr'; x.textAlign = rata; x.textBaseline = 'middle'; x.font = f; x.fillStyle = KREM; x.fillText(t, kiri, y); return x.measureText(t).width; };
+  const teks = (t, kiri, y, f, rata = 'left') => { x.direction = 'ltr'; x.textAlign = rata; x.textBaseline = 'middle'; hr(f); x.fillStyle = KREM; x.fillText(t, kiri, y); return x.measureText(t).width; };
   // Memecah teks menjadi baris; ﷺ selalu menempel pada kata sebelumnya
-  const pecah = (t, f, w, dir = 'ltr') => { x.font = f; x.direction = dir; const o = []; for (const p of t.replace(/ ﷺ/g, '\u00a0ﷺ').split('\n')) { let b = ''; for (const k of p.split(/[ \t]+/).filter(Boolean)) { const n = b ? b + ' ' + k : k; if (b && x.measureText(n).width > w) { o.push(b); b = k; } else b = n; } if (b) o.push(b); } return o; };
+  const pecah = (t, f, w, dir = 'ltr') => { hr(f, dir === 'rtl'); x.direction = dir; const o = []; for (const p of t.replace(/ ﷺ/g, '\u00a0ﷺ').split('\n')) { let b = ''; for (const k of p.split(/[ \t]+/).filter(Boolean)) { const n = b ? b + ' ' + k : k; if (b && x.measureText(n).width > w) { o.push(b); b = k; } else b = n; } if (b) o.push(b); } return o; };
   const blok = (t, u, w, o = {}) => { const f = `${o.b || 400} ${u}px ${o.f || F}`; let l = pecah(t, f, w, o.dir); if (o.imbang && l.length > 1) for (let v = w - 20; v > w * .5; v -= 20) { const m = pecah(t, f, v, o.dir); if (m.length > l.length || m.some(k => x.measureText(k).width > v)) break; l = m; } const t1 = u * (o.t || 1.3); return {l, f, t1, h:l.length * t1, dir:o.dir, lebar:Math.max(0, ...l.map(k => x.measureText(k).width))}; };
-  const tulis = (b, kiri, y) => { x.textBaseline = 'middle'; x.fillStyle = KREM; x.font = b.f; x.direction = b.dir || 'ltr'; x.textAlign = b.dir ? 'right' : 'left'; b.l.forEach((l, i) => x.fillText(l, kiri, y + b.t1 * (i + .5))); return y + b.h; };
-  return {c, x, lukis, teks, blok, tulis, jadi:() => new Promise(r => c.toBlob(r, 'image/jpeg', .93))};
+  const tulis = (b, kiri, y) => { x.textBaseline = 'middle'; x.fillStyle = KREM; hr(b.f, b.dir); x.direction = b.dir || 'ltr'; x.textAlign = b.dir ? 'right' : 'left'; b.l.forEach((l, i) => x.fillText(l, kiri, y + b.t1 * (i + .5))); return y + b.h; };
+  return {c, x, hr, lukis, teks, blok, tulis, jadi:() => new Promise(r => c.toBlob(r, 'image/jpeg', .93))};
 }
 const rapi = t => (t || '').trim().replace(/(^|[\s(“])"/g, '$1“').replace(/"/g, '”');
 const siapHuruf = e => { const [, ha, hh] = huruf(); return Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.allSettled([document.fonts.load(`50px ${e.jenis === 'ayat' ? ha : hh}`, arab(e)), ...[400, 700].map(b => document.fonts.load(`${b} 40px ${G.F}`))])]); };
+const NOMOR = e => { if (!e.takhrij?.length) return `(${refDalil(e)})${e.derajat ? ', ' + e.derajat.split(' (')[0] : ''}`; const n = e.takhrij.map(t => t.replace(/^Shahih (al-)?/i, '').replace(/ (no\.|nomor)\s+/, ' no. ').replace(/^Bukhari/i, 'Al-Bukhari')); return `(${/^(Al-Bukhari|Muslim)/.test(n[0]) ? 'HR. ' : ''}${n.join(' dan ')}), ${e.derajat.split(' (')[0]}`; };
+const apit = t => { t = t.trim(); const buka = (t.match(/“/g) || []).length, tutup = (t.match(/”/g) || []).length; if (buka > tutup) t += '”'; if (/^“[^“”]*”$/.test(t)) t = t.slice(1, -1); return '\u2003\u00a0\u00a0\u00a0' + t + '\u00a0\u2003'; };
+const tandaKutip = (x, b, kiri, y) => { const u = parseFloat(b.f.split(' ')[1]), k = u * .82 / 26, p = new Path2D('M0 13C0 5 4 1 11 0L12 3.500C8 5 6 8 6 12L12 12L12 26L0 26Z M15 13C15 5 19 1 26 0L27 3.500C23 5 21 8 21 12L27 12L27 26L15 26Z');
+  x.fillStyle = KREM; x.save(); x.translate(kiri, y + u * .12); x.scale(k, k); x.fill(p); x.restore();
+  const l = b.l.at(-1).replace(/[\u00a0\u2003]+$/, ''); x.font = b.f; x.letterSpacing = (-.02 * u) + 'px'; const w = x.measureText(l).width; x.save(); x.translate(kiri + w + u * .22 + 27 * k, y + b.t1 * (b.l.length - 1) + u * 1.12); x.scale(-k, -k); x.fill(p); x.restore(); };
 async function gambar(e) {
   const ayat = e.jenis === 'ayat', [, ha, hh, hk] = huruf(), fa = ayat ? ha : hh, {W, M, F} = G, L = W - 2 * M, warna = PALET[e.tema] || ZAITUN;
   const [latar] = await Promise.all([muatLatar(warna), siapHuruf(e)]), {x, lukis, teks, blok, tulis, jadi} = kanvas(warna, latar);
   // Kepala: logo, nama aplikasi, dan pita nama (tanpa tanggal, supaya gambar bisa dibagikan kapan saja)
   lukis(LOGO, M, 70, 84 / 528, KREM, 20, 88);
-  teks('HIKMAH SUNNAH', M + 106, 113, `400 40px ${F}`);
   x.fillStyle = PEKAT; x.beginPath(); x.moveTo(837, 0); x.lineTo(1050, 0); x.lineTo(975, 197); x.lineTo(837, 197); x.fill(); lukis(NAMA, 857, 115, 104 / 465);
   // Kaki: tiga akun saja, rapat di kiri seperti di Instagram
   let kx = M; const ky = 1277, R = 15.5;
@@ -485,11 +496,11 @@ async function gambar(e) {
     x.restore(); kx += 2 * R + 10; kx += teks(t, kx, ky + 1, `400 17px ${F}`) + 26;
   }
   // Judul besar di atas; dalil di bawah. Dalil pendek tampil bersama teks Arabnya, dalil panjang cukup penggalan intinya
-  const ATAS = 244, BAWAH = 1212, pk = pokok(e), ar = pk ? pk.ar : arab(e), badan = pk ? pk.t : rapi(ayat ? kutip(e) : arti(e)), pembuka = ayat ? FIRMAN : pk ? pk.r : perawi(e), ref = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
+  const ATAS = 244, BAWAH = 1212, pk = pokok(e), ar = pk ? pk.ar : arab(e), badan = apit(pk ? pk.t : rapi(ayat ? e.terjemah : arti(e))), pembuka = ayat ? FIRMAN : pk ? pk.r : perawi(e), kepala = KEPALA(e), ref = ayat ? '' : NOMOR(e), _r = ayat ? `(${e.ref.replace(/^QS\.?\s*/, 'QS. ')})` : `${e.riwayat ? `(${e.riwayat})` : refDalil(e)}${e.derajat ? `, ${e.derajat.split(' (')[0]}` : ''}`;
   const susun = (s, pakaiArab) => {
-    const n = u => Math.round(u * s); let uj = Math.min(92, n(92)), j = blok(e.judul, uj, 900, {t:1.04, imbang:1}); while ((j.l.length > 2 || j.lebar > 900) && uj > 58) j = blok(e.judul, uj -= 4, 900, {t:1.04, imbang:1});
-    const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = pakaiArab && blok(ar, n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 18), b = blok(badan, n(45), L - 20), k = (pk ? pk.k : kaki(e)) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
-    const tengah = a ? (r ? r.h + jr : 0) + a.h : 0, bawah = (!a && r ? r.h + n(22) : 0) + b.h + (k ? n(18) + k.h : 0) + n(26) + f.h;
+    const n = u => Math.round(u * s); let uj = 100, j = blok(kepala, uj, 900, {t:1.04, imbang:1}); while ((j.l.length > 2 || j.lebar > 900) && uj > 58) j = blok(kepala, uj -= 4, 900, {t:1.04, imbang:1});
+    const r = pembuka && blok(pembuka, Math.max(27, n(32)), L, {t:1.35, imbang:1}), a = pakaiArab && blok(ar, n(62 * hk), L, {t:ayat ? 2.25 : 1.75, f:fa, dir:'rtl', imbang:1}), jr = n(ayat ? 40 : 30), b = blok(badan, n(45), L - 20), k = (pk ? pk.k : kaki(e)) && blok('Catatan terjemahan: ' + kaki(e), 23, L, {t:1.35}), f = blok(ref, Math.max(27, n(32)), L);
+    const tengah = a ? (r ? r.h + jr : 0) + a.h : 0, bawah = (!a && r ? r.h + n(22) : 0) + b.h + (k ? n(18) + k.h : 0) + (ref ? n(26) + f.h : 0);
     return {j, r, a, b, k, f, n, jr, tengah, bawah, sisa:BAWAH - ATAS - j.h - tengah - bawah};
   };
   const coba = (l, ar, min) => { for (const s of l) { const u = susun(s, ar); if (u.sisa >= min) return u; } };
@@ -497,19 +508,19 @@ async function gambar(e) {
   tulis(u.j, M, ATAS);
   let y = BAWAH - u.bawah;
   if (u.a) { const ya = ATAS + u.j.h + (y - ATAS - u.j.h - u.tengah) * .5; tulis(u.a, W - M, u.r ? tulis(u.r, M, ya) + u.jr : ya); } else if (u.r) y = tulis(u.r, M, y) + u.n(22);
-  y = tulis(u.b, M, y); if (u.k) y = tulis(u.k, M, y + u.n(18)); tulis(u.f, M, y + u.n(26));
+  tandaKutip(x, u.b, M, y); y = tulis(u.b, M, y); if (u.k) y = tulis(u.k, M, y + u.n(18)); if (ref) tulis(u.f, M, y + u.n(26));
   return jadi();
 }
 // Gambar kedua untuk postingan geser: penjelasan singkat dan ajakan beramal
-async function gambar2(e) {
+async function gambar2(e, kal = e.judul) {
   if (!e.penjelasan) return null; await siapHuruf(e);
-  const {W, M, K2, F} = G, {x, lukis, teks, blok, tulis, jadi} = kanvas(PALET[e.tema] || ZAITUN), pj = rapi(e.penjelasan), am = rapi(e.amal);
+  const {W, M, K2, F} = G, {x, hr, lukis, teks, blok, tulis, jadi} = kanvas(PALET[e.tema] || ZAITUN), pj = rapi(e.penjelasan), am = rapi(e.amal).replace(/([a-z])$/, '$1.');
   let s = 1.12, a, b; do { s -= .04; const n = Math.round(44 * s); a = blok(pj, n, W - M - K2, {t:1.32}); b = am && blok(am, n, 740, {t:1.32}); } while (s > .6 && 70 + 52 + a.h + 90 + (b ? b.h + 52 : 0) > 1130);
-  let uj = 27; x.font = `400 ${uj}px ${F}`; while (x.measureText(e.judul).width > 700 && uj > 18) x.font = `400 ${--uj}px ${F}`;
-  x.save(); x.translate(M + 16, 72); x.rotate(-Math.PI / 2); teks(e.judul, 0, 0, `400 ${uj}px ${F}`, 'right'); x.restore();
+  let uj = 27; hr(`400 ${uj}px ${F}`); while (x.measureText(kal).width > 700 && uj > 18) hr(`400 ${--uj}px ${F}`);
+  x.save(); x.translate(M + 16, 72); x.rotate(-Math.PI / 2); teks(kal, 0, 0, `400 ${uj}px ${F}`, 'right'); x.restore();
   teks('Penjelasan singkat', K2, 88, `700 28px ${F}`); tulis(a, K2, 122);
   if (b) { const y = 1130 - b.h; teks('Mari amalkan', M, y - 34, `700 28px ${F}`); tulis(b, M, y); }
-  lukis(LOGO, M, 1198, 84 / 528, KREM, 20, 88); lukis(NAMA, M + 104, 1217, 104 / 465); teks('2/2', W - M, 1266, `700 22px ${F}`, 'right');
+  lukis(LOGO, M, 1198, 84 / 528, KREM, 20, 88); teks('2/2', W - M, 1266, `700 20px ${F}`, 'right');
   return jadi();
 }
 let berkas = [];
