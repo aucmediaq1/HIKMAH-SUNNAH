@@ -33,7 +33,7 @@ let tm; const pesan = (t, urung) => {
 // ---------- Materi di akun pengelola ----------
 // boleh: apakah pembuka halaman ini pengelolanya. awan: basis data artifact, null bila tidak tersedia.
 // Versi pembaca: materi datang dari data.js, tanpa mode edit
-Object.assign(st, {ubah:TAYANG.ubah, tinjau:TAYANG.tinjau, draf:[], antre:{}});
+Object.assign(st, {ubah:TAYANG.ubah, tinjau:TAYANG.tinjau, draf:[], antre:{}}); st.set.isbat = TAYANG.isbat;
 let boleh = false, awan = null, siap = false, sibuk = false;
 const semuaAntre = () => { st.antre ||= {}; for (const id of [...Object.keys(st.ubah), ...st.draf.map(d => d.id)]) st.antre['materi/' + id] = 1; for (const id of Object.keys(st.tinjau)) st.antre['tinjau/' + id] = 1; };
 if (!st.antre) semuaAntre();
@@ -43,8 +43,8 @@ async function kirim() {
   if (!awan || !siap || !boleh || sibuk) return; sibuk = true;
   try {
     for (let k; k = Object.keys(st.antre)[0];) {
-      const cap = st.antre[k], [kol, id] = k.split('/'), isi = kol === 'tinjau' ? st.tinjau[id] : st.ubah[id] || st.draf.find(d => d.id === id);
-      if (isi) await awan.doc(k).set(JSON.parse(JSON.stringify(kol === 'tinjau' ? isi : {isi, t:cap}))); else await awan.doc(k).delete();
+      const cap = st.antre[k], [kol, id] = k.split('/'), isi = kol === 'setelan' ? {isi:st.set.isbat || {}, t:cap} : kol === 'tinjau' ? st.tinjau[id] : st.ubah[id] || st.draf.find(d => d.id === id);
+      if (isi) await awan.doc(k).set(JSON.parse(JSON.stringify(kol !== 'materi' ? isi : {isi, t:cap}))); else await awan.doc(k).delete();
       if (st.antre[k] === cap) delete st.antre[k]; catat();
     }
   } catch { pesan('Perubahan ada di perangkat ini, tetapi belum terkirim ke akunmu. Nanti dicoba lagi.'); setTimeout(kirim, 60000); }
@@ -56,6 +56,13 @@ async function sambung() {
   awan = db; boleh = (await user?.isOwner()) ?? false;
   const segar = () => { if (!$('.form [id^=d-], [data-f=tinjau]') && !$('#dialog').open) { const y = scrollY; rute(); scrollTo(0, y); } };
   segar(); if (!db) return;
+  // Koreksi awal bulan Hijriah disimpan di akun, supaya ikut terbawa ke perangkat lain dan ke versi pembaca
+  db.collection('setelan').onSnapshot(s => {
+    if (s.metadata.fromCache || st.antre['setelan/isbat']) return;
+    const d = s.docs.find(x => x.id === 'isbat'), baru = d ? JSON.parse(JSON.stringify(d.data().isi || {})) : null;
+    if (!baru) { if (boleh && Object.values(st.set.isbat || {}).some(Boolean)) antre('setelan', 'isbat'); return; }
+    if (JSON.stringify(baru) !== JSON.stringify(st.set.isbat || {})) { st.set.isbat = baru; catat(); segar(); }
+  }, () => {});
   const sudah = new Set();
   for (const kol of ['materi', 'tinjau']) db.collection(kol).onSnapshot(s => {
     if (s.metadata.fromCache) return;
@@ -378,23 +385,22 @@ async function bacaBagian(e, bagian, no) {
   const tts = 'speechSynthesis' in window, r = rekaman(e);
   if (!r[bagian] && tts && !speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.addEventListener('voiceschanged', r, {once:true}); setTimeout(r, 1200); });
   if (no !== putar) return;
+  if (r[bagian]) try { return await mp3(r[bagian], no); } catch { if (no === putar) pesan(navigator.onLine ? 'Rekaman belum bisa diputar. Coba lagi sebentar.' : 'Rekaman ini perlu internet saat pertama kali diputar.'); return false; }
   if (bagian === 'a') {
   try {
-    if (r.a) await mp3(r.a, no);
-    else if (0) for (const a of e.ayat) await mp3(`audio/${String(e.surah).padStart(3, 0)}${String(a).padStart(3, 0)}.mp3`, no);
+    if (0) for (const a of e.ayat) await mp3(`audio/${String(e.surah).padStart(3, 0)}${String(a).padStart(3, 0)}.mp3`, no);
     else if (e.jenis === 'hadits' && tts) for (const k of e.arab.join(' ').split(/(?<=[.؟:،])\s+/)) await ucap(k, 'ar', no);
     else if (e.jenis === 'ayat') pesan('Rekaman ayat ini belum tersedia. Yang dibacakan terjemahannya.');
   } catch { if (no === putar) pesan('Audio ayat belum bisa diputar. Periksa koneksi, lalu coba lagi.'); }
     return;
   }
-  if (r[bagian]) try { return await mp3(r[bagian], no); } catch { if (no !== putar) return; }
   if (!(tts && suara('id'))) { pesan('Suara bahasa Indonesia belum ada di perangkat ini. Pasang lewat pengaturan suara perangkat.'); return false; }
   for (const t of {t:[perawi(e), arti(e)], n:['Nasihat hari ini.', nasihat(e)], m:['Amal hari ini.', e.amal]}[bagian]) if (t) for (const k of lisan(t).split(/(?<=[.?!])\s+/)) await ucap(k, 'id', no);
 }
 async function dengar(e) {
   if ($('[data-a=dengar] span').textContent === 'Hentikan') return berhenti();
   berhenti(); const no = putar; $('[data-a=dengar]').innerHTML = ik('stop') + '<span>Hentikan</span>';
-  for (const k of 'at') { await bacaBagian(e, k, no); if (no !== putar) return; }
+  for (const k of 'at') { const ada = await bacaBagian(e, k, no); if (no !== putar) return; if (ada === false) break; }
   berhenti();
 }
 
@@ -434,7 +440,14 @@ async function salin(t, asalnya) {
   d.innerHTML = `<div class="dlg"><h2>Salin teks hikmah</h2><p>Browser ini memblokir salin otomatis. Teksnya sudah dipilih, jadi tinggal salin.</p><textarea readonly rows="10" aria-label="Teks hikmah" style="margin-top:14px">${esc(t)}</textarea><div class="aksi"><button data-a="tutup">Tutup</button></div></div>`;
   d.showModal(); const b = $('textarea', d); b.focus(); b.select();
 }
-const teksBagi = e => `*${e.judul}*\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}`;
+const SITUS = 'https://aucmediaq1.github.io/HIKMAH-SUNNAH/';
+const ajakan = e => `Baca dan dengarkan di aplikasi Hikmah Sunnah:\n${SITUS}#h-${e.id}`;
+// Teks untuk WhatsApp dibuat ringkas: dalil, terjemahan, nasihat, dan tautan ke penjelasan lengkapnya
+const teksWA = e => {
+  const pk = pokok(e), ayat = e.jenis === 'ayat', buka = ayat ? FIRMAN : pk ? pk.r : perawi(e);
+  return [`*${e.judul}*`, buka, pk ? pk.ar : arab(e), pk ? pk.t + (ayat || !e.riwayat ? '' : `\n(${e.riwayat})`) : kutip(e), `${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}`, (pk ? pk.k : kaki(e)) && 'Catatan terjemahan: ' + kaki(e), nasihat(e) && `*Nasihat hari ini*\n${nasihat(e)}`, ajakan(e)].filter(Boolean).join('\n\n');
+};
+const teksBagi = e => `*${e.judul}*\n\n${perawi(e) ? perawi(e) + '\n\n' : ''}${arab(e)}\n\n${kutip(e)}\n${refDalil(e)}${e.derajat ? ` (${e.derajat})` : ''}${kaki(e) ? `\nCatatan terjemahan: ${kaki(e)}` : ''}\n\n*Penjelasan*\n${e.penjelasan}\n\n${faidah(e).length ? `*Faidah hadits*\n${faidah(e).map((f, i) => `${i + 1}. ${f}`).join('\n')}\n\n` : ''}*Nasihat hari ini*\n${nasihat(e)}\n\n*Amal hari ini*\n${e.amal}\n\n*Rujukan*\n${[...inti(e).map(x => x.ar ? `${x.n}: ${x.t}` : `${x.n}: ${x.t}\n${x.u}`), ...sumber(e)].map(s => '- ' + s).join('\n')}\n\n${ajakan(e)}`;
 // Latar gambar dimuat saat pertama kali membagikan, supaya halaman tetap ringan
 const muatLatar = async w => {
   if (!window.LATAR) await new Promise(r => { const s = document.createElement('script'); s.src = 'foto.js'; s.onload = s.onerror = r; document.head.append(s); });
@@ -506,7 +519,7 @@ async function bagi(e) {
   // Di bawah tiap gambar ada tombol simpan
   d.innerHTML = `<div class="dlg"><h2>Bagikan hikmah ini</h2><div class="geser">${berkas.map((f, i) => `<figure><img width="1080" height="1350" alt="${i ? 'Gambar kedua, penjelasan dan amal: ' : 'Gambar hikmah: '}${esc(e.judul)}" src="${URL.createObjectURL(f)}"><figcaption><button class="utama" data-a="unduh" data-i="${i}" aria-label="Simpan gambar${dua ? ' ' + (i + 1) : ''}">${ik('unduhan')}<span>Simpan</span></button></figcaption></figure>`).join('')}</div>
   ${IOS ? '<p class="kecil" style="margin:-6px 0 16px">Supaya masuk ke Foto: tekan Simpan, lalu pilih “Simpan Gambar”. Bisa juga tekan lama gambarnya.</p>' : ANDROID ? '<p class="kecil" style="margin:-6px 0 16px">Gambar yang disimpan ada di Galeri, biasanya di album Download.</p>' : ''}
-  <div class="aksi"><button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksBagi(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div></div>`;
+  <div class="aksi"><button data-a="salin">Salin teks</button><a class="tombol" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teksWA(e))}">Kirim teks ke WhatsApp</a><button data-a="tutup">Tutup</button></div></div>`;
 }
 // Artikel siap tempel ke web; hanya untuk pengelola. Teks yang tampil adalah suntingan terakhir pengelola bila ada
 const artikel = e => { const d = e.artikel ?? (e.lepas ? null : ARTIKEL[e.id]); return d?.isi ? {...d, isi:d.isi.split('\n\n').map(p => HARAKAT[p] || p).join('\n\n')} : null; };
@@ -687,7 +700,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', async ev => {
   const t = ev.target, k = t.id.slice(2);
-  if (t.dataset.isbat) { const [, b, h] = HIJRIAH[+t.dataset.isbat]; st.set.isbat = {...st.set.isbat, [b + h]:+t.value}; catat(); kalender(); pesan('Awal bulan disesuaikan'); }
+  if (t.dataset.isbat) { const [, b, h] = HIJRIAH[+t.dataset.isbat]; st.set.isbat = {...st.set.isbat, [b + h]:+t.value}; antre('setelan', 'isbat'); kalender(); pesan('Awal bulan disesuaikan. Pembaca melihatnya setelah versi umum diperbarui.'); }
   if (t.id === 'fs') { sar.sumber = t.value; hasil(); }
   if (t.id === 'd-jenis') jenisDraf();
   if (/^s-(tema|jam|jamAmal)$/.test(t.id)) { st.set[k] = t.value; terap(); catat(); }
