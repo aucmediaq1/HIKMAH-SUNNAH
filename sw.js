@@ -4,7 +4,7 @@ self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.o
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !/^https?:/.test(e.request.url) || /\.mp4$/.test(new URL(e.request.url).pathname)) return;
-  if (/\/suara\/[^/]+\.mp3$/.test(new URL(e.request.url).pathname)) return e.respondWith(suara(e.request));
+  if (/\/(suara|mahir)\/[^/]+\.mp3$/.test(new URL(e.request.url).pathname)) return e.respondWith(suara(e.request));
   const sendiri = new URL(e.request.url).origin === location.origin;
   e.respondWith(fetch(e.request, sendiri ? {cache:'no-cache'} : {}).then(r => { if (r.ok) { const s = r.clone(); caches.open(K).then(c => c.put(e.request, s)); } return r; }).catch(async () => await caches.match(e.request, {ignoreSearch:sendiri}) || Response.error()));
 });

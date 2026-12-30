@@ -306,7 +306,7 @@ function pengaturan() {
   <div class="baris"><button class="utama" data-a="ics">Pasang ke kalender</button></div>
   ${bisaNotif ? `<label class="cek"><input type="checkbox" id="s-notif" ${s.notif ? 'checked' : ''}><span>Tampilkan notifikasi selama aplikasi terbuka</span></label>` : ''}</div>
   <h2>Data dan keilmiahan</h2><div class="atur"><p>Simpanan dan riwayat hanya ada di perangkat ini. Unduh cadangan sebelum mengganti ponsel atau browser.</p><div class="baris"><button data-a="cadang">Unduh cadangan</button><label class="tombol" for="pulih">Pulihkan cadangan</label><input type="file" id="pulih" accept=".json" hidden>${boleh ? '<a class="tombol" href="#redaksi">Edit materi</a>' : ''}</div>
-  <p class="kecil">Suara pembaca: Rawi untuk teks Arab dan Bian untuk bahasa Indonesia, keduanya suara buatan AI. Materi yang belum punya rekaman dibacakan oleh suara bawaan perangkat.</p></div></div>`;
+  <p class="kecil">Ayat dibaca Syaikh Mahir al-Mu'aiqly, dari EveryAyah.com. Hadits berbahasa Arab dibaca Rawi dan bahasa Indonesia dibaca Bian, keduanya suara buatan AI. Materi yang belum punya rekaman dibacakan oleh suara bawaan perangkat.</p></div></div>`;
   $('#s-tema').value = s.tema;
 }
 // Huruf Arab: [nama, huruf ayat, huruf hadits, penyesuai ukuran]. Ayat hanya memakai huruf yang lengkap tanda bacanya.
@@ -367,11 +367,13 @@ const jenisDraf = () => { const j = $('#d-jenis').value; document.querySelectorA
 // ---------- Audio ----------
 // Rekaman suara: a = Arab (Rawi), t = terjemahan, n = nasihat, m = amal (Bian).
 // Nilainya sidik teks; bila teksnya disunting, rekaman lama tidak dipakai dan suara perangkat yang membacakan.
-const SUARA = {"syukur-1":{a:"15pkhyw",t:"1idrcx0",n:"6re72v",m:["bfcy0v"]},"iman-3":{a:"3g4anp",t:"1ls92bu",n:"1ysf04l",m:["4apsup","1dyzlzn"]},"waktu-1":{a:"1jc9qdt",t:"1tk26ay",n:"10ntey",m:["kg9p6s"]},"akhlak-2":{a:"93z6i5",t:"bcj1s3",n:"km4y5w",m:["ptxwtz","1z0rcxq"]},"ilmu-1":{a:"tehq4l",t:"177b3ou",n:"vjry8i",m:["17gcuue"]},"sabar-2":{a:"1cofhy",t:"13dpooq",n:"1y8d7kz",m:["18gakmz"]},"keluarga-1":{a:"12r5w13",t:"n4368y",n:"4kd342",m:["cuuex9"]},"akhirat-3":{a:"dekdgs",t:"1261hn",n:"1e2xfv8",m:["kfe3a3"]}};
+const SUARA = {"syukur-1":{t:"1idrcx0",n:"6re72v",m:["bfcy0v"]},"iman-3":{a:"3g4anp",t:"1ls92bu",n:"1ysf04l",m:["4apsup","1dyzlzn"]},"waktu-1":{t:"1tk26ay",n:"10ntey",m:["kg9p6s"]},"akhlak-2":{a:"93z6i5",t:"bcj1s3",n:"km4y5w",m:["ptxwtz","1z0rcxq"]},"ilmu-1":{t:"177b3ou",n:"vjry8i",m:["17gcuue"]},"sabar-2":{a:"1cofhy",t:"13dpooq",n:"1y8d7kz",m:["18gakmz"]},"keluarga-1":{t:"n4368y",n:"4kd342",m:["cuuex9"]},"akhirat-3":{a:"dekdgs",t:"1261hn",n:"1e2xfv8",m:["kfe3a3"]}};
 const sidik = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 const polosan = s => String(s || '').toLowerCase().replace(/[^a-z]/g, ''); // tanda baca dan spasi tidak mengubah rekaman
+// Ayat dibacakan rekaman asli Syaikh Mahir al-Mu'aiqly (EveryAyah.com), bukan suara buatan
+const MAHIR = new Set(["syukur-1", "waktu-1", "ilmu-1", "keluarga-1", "taubat-1", "syukur-2", "waktu-2", "keluarga-2", "taubat-2", "iman-1", "keluarga-3", "iman-2", "sabar-1", "saudara-1", "akhlak-1", "akhirat-1", "saudara-2", "akhirat-2"]);
 const naskahSuara = e => ({a:arab(e), t:perawi(e) + '\n' + arti(e), n:polosan(nasihat(e)), m:polosan(e.amal)});
-const rekaman = e => { const n = naskahSuara(e), r = SUARA[e.id] || {}; return Object.fromEntries(Object.keys(n).map(k => [k, [].concat(r[k] || []).includes(sidik(n[k])) && `suara/${e.id}-${k}.mp3`])); };
+const rekaman = e => { const n = naskahSuara(e), r = SUARA[e.id] || {}; return Object.fromEntries(Object.keys(n).map(k => [k, k === 'a' && e.surah ? MAHIR.has(e.id) && `mahir/${e.id}.mp3` : [].concat(r[k] || []).includes(sidik(n[k])) && `suara/${e.id}-${k}.mp3`])); };
 // Satu pemutar dipakai berulang, sebab iPhone hanya mengizinkan pemutar yang dimulai dari ketukan
 const pemutar = new Audio();
 let putar = 0, au = null;
@@ -388,9 +390,8 @@ async function bacaBagian(e, bagian, no) {
   if (r[bagian]) try { return await mp3(r[bagian], no); } catch { if (no === putar) pesan(navigator.onLine ? 'Rekaman belum bisa diputar. Coba lagi sebentar.' : 'Rekaman ini perlu internet saat pertama kali diputar.'); return false; }
   if (bagian === 'a') {
   try {
-    if (0) for (const a of e.ayat) await mp3(`audio/${String(e.surah).padStart(3, 0)}${String(a).padStart(3, 0)}.mp3`, no);
+    if (e.jenis === 'ayat') pesan('Rekaman ayat ini belum tersedia. Yang dibacakan terjemahannya.');
     else if (e.jenis === 'hadits' && tts) for (const k of e.arab.join(' ').split(/(?<=[.؟:،])\s+/)) await ucap(k, 'ar', no);
-    else if (e.jenis === 'ayat') pesan('Rekaman ayat ini belum tersedia. Yang dibacakan terjemahannya.');
   } catch { if (no === putar) pesan('Audio ayat belum bisa diputar. Periksa koneksi, lalu coba lagi.'); }
     return;
   }
